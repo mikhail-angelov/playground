@@ -17,6 +17,7 @@ services:
       redoproxy.enabled: "true"
       redoproxy.domain: "js2go.ru"
       redoproxy.port: 5000
+      redoproxy.allow_upgrade: "true"
     command: npm start
     volumes:
       - ./database.db:/app/database.db
