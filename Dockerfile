@@ -1,23 +1,23 @@
-FROM node:22-alpine
-
+FROM node:26-alpine
 WORKDIR /app
-
 COPY package.json package-lock.json ./
-# Next pulls in its optional test peer even with dev dependencies omitted.
-# The production server runs the precompiled build without SWC.
-# Build better-sqlite3 locally if its native prebuild isn't available.
-RUN apk add --no-cache --virtual .build-deps python3 make g++ && \
-    npm ci --omit=dev --no-audit --no-fund && \
-    apk del .build-deps && \
-    rm -rf /root/.npm node_modules/@playwright node_modules/playwright node_modules/playwright-core node_modules/@next/swc-*
 
-# Copy built assets and necessary files from builder
+# Alpine uses musl. Keep only the prebuilt binary for this image's CPU.
+RUN --mount=type=cache,target=/root/.npm \
+    npm ci --omit=dev --omit=peer --ignore-scripts --no-audit --no-fund && \
+    find node_modules/better-sqlite3/prebuilds -type f ! -name "linuxmusl-$(node -p 'process.arch').node" -delete && \
+    node -e "require('better-sqlite3')(':memory:').close()" && \
+    rm -rf node_modules/@playwright node_modules/playwright node_modules/playwright-core \
+           node_modules/@next/swc-* node_modules/@img/*-linux-* \
+           node_modules/better-sqlite3/deps node_modules/better-sqlite3/src && \
+    find node_modules -type f \( -name '*.map' -o -name '*.d.ts' -o -name '*.d.cts' -o -name '*.d.mts' \) -delete
+
+COPY next.config.js ./
 COPY ./.next ./.next
 COPY ./dist ./dist
 COPY ./public ./public
-COPY ./next.config.js ./next.config.js
 
 EXPOSE 3000
-
 ARG NEXT_PUBLIC_ASSET_PREFIX
 ENV NODE_ENV=production NEXT_PUBLIC_ASSET_PREFIX=$NEXT_PUBLIC_ASSET_PREFIX
+CMD ["node", "dist/server.cjs"]

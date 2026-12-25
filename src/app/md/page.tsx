@@ -2,7 +2,7 @@
 import { goal } from "@/lib/analytics";
 import React, { useState, useEffect, useRef } from "react";
 import ReactMarkdown from "react-markdown";
-import Editor from "@monaco-editor/react";
+import Editor from "@/components/MonacoEditor";
 import {
   ResizableHandle,
   ResizablePanel,

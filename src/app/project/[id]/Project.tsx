@@ -3,6 +3,8 @@
 import { goal } from "@/lib/analytics";
 import { use, useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { Download, Plus } from "lucide-react";
+import Brand from "@/components/Brand";
 import { useAuth } from "@/components/providers/AuthProvider";
 import { ProjectStoreProvider, useProjectStore } from "@/components/providers/ProjectStoreProvider";
 import { createDraft, readDraft, saveDraft, type Draft, type Template } from "@/lib/drafts";
@@ -131,11 +133,14 @@ function Workspace({ fresh }: { fresh: boolean }) {
   }
 
   return (
-    <div className="flex h-dvh flex-col overflow-hidden bg-[#10141d] text-slate-100">
-      <header className="flex min-h-14 items-center gap-2 border-b border-slate-700 px-3 sm:gap-4">
-        <Link href="/" className="text-lg font-bold tracking-tight text-teal-200">
-          JS2Go
-        </Link>
+    <div className="flex h-dvh flex-col overflow-hidden bg-[#11141a] text-slate-100">
+      <header className="flex min-h-16 items-center gap-2 border-b border-[#303441] px-2 sm:gap-4 sm:px-5">
+        <div className="flex items-center gap-3 max-sm:[&_a>span:last-child]:hidden">
+          <Brand />
+          <span className="hidden border-l border-white/15 pl-3 font-mono text-xs tracking-widest text-[#aeb3c3] lg:block">
+            STUDIO
+          </span>
+        </div>
         <div className="min-w-0 flex-1">
           {editing ? (
             <form
@@ -181,16 +186,26 @@ function Workspace({ fresh }: { fresh: boolean }) {
                   : "Saved in this browser"}
           </div>
         </div>
-        <Link className="text-sm" href="/my">
+        <button
+          title="Download source"
+          aria-label="Download source"
+          className="rounded-lg p-2 text-[#c5c9d6] hover:bg-white/10"
+          onClick={download}
+        >
+          <Download size={17} />
+        </button>
+        <Link prefetch={false} className="text-sm text-[#d8dce8] hover:text-white" href="/my">
           Projects
         </Link>
         <button
           id="new-project"
           aria-label="New project"
-          className="text-sm"
+          title="New project"
+          className="flex items-center gap-1 rounded-lg border border-white/15 p-2 text-sm hover:bg-white/10 sm:px-3"
           onClick={() => location.assign("/project/new")}
         >
-          New
+          <Plus size={16} />
+          <span className="hidden sm:inline">New</span>
         </button>
         <PublishButton />
       </header>

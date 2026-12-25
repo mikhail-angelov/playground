@@ -1,5 +1,5 @@
 import { db as defaultDb, projects, type Project } from "@/db";
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, sql } from "drizzle-orm";
 import ejs from "ejs";
 import { v4 } from "uuid";
 import { uploadFileToS3 } from "./s3Service";
@@ -21,15 +21,16 @@ const card = {
   id: projects.id,
   projectId: projects.projectId,
   name: projects.name,
-  image: projects.image,
+  image: sql<string | null>`case when substr(${projects.image}, 1, 5) = 'data:'
+    then '/covers/' || ${projects.id} else ${projects.image} end`,
 };
 
-export function getBestProjects(limit = 9) {
-  return getBestProjectsWithDb(defaultDb, limit);
+export function getBestProjects(limit = 9, offset = 0) {
+  return getBestProjectsWithDb(defaultDb, limit, offset);
 }
 
-export function getBestProjectsWithDb(db: typeof defaultDb, limit = 9): TopProject[] {
-  return db.select(card).from(projects).orderBy(desc(projects.id)).limit(limit).all();
+export function getBestProjectsWithDb(db: typeof defaultDb, limit = 9, offset = 0): TopProject[] {
+  return db.select(card).from(projects).orderBy(desc(projects.id)).limit(limit).offset(offset).all();
 }
 
 export function getMyProjects(userId: number) {
@@ -158,11 +159,7 @@ export async function getProject(
   email: string,
   dbInstance: typeof defaultDb = defaultDb,
 ): Promise<ProjectDto> {
-  const project = await dbInstance
-    .select()
-    .from(projects)
-    .where(eq(projects.projectId, projectId))
-    .get();
+  const project = await dbInstance.select().from(projects).where(eq(projects.projectId, projectId)).get();
   if (!project) {
     throw new Error("Project not found");
   }

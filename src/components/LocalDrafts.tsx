@@ -23,11 +23,11 @@ export default function LocalDrafts({ latest = false }: { latest?: boolean }) {
       window.removeEventListener("pageshow", refresh);
     };
   }, []);
-  if (error)
-    return <p role="alert">Browser storage unavailable. Download your work before leaving.</p>;
+  if (error) return <p role="alert">Browser storage unavailable. Download your work before leaving.</p>;
   if (latest)
     return drafts[0] ? (
       <Link
+        prefetch={false}
         href={"/draft/" + drafts[0].projectId}
         className="mt-4 block truncate text-teal-200 underline"
       >
@@ -49,13 +49,13 @@ export default function LocalDrafts({ latest = false }: { latest?: boolean }) {
         {drafts.map((draft) => (
           <li key={draft.projectId} className="min-w-0">
             <Link
+              prefetch={false}
               href={"/draft/" + draft.projectId}
-              className="block rounded-lg border border-slate-700 bg-slate-900 p-4 hover:border-teal-200"
+              className="block rounded-lg border border-white/10 bg-[#1a1b25] p-4 hover:border-[#c0adff]"
             >
               <h3 className="truncate font-medium">{draft.name}</h3>
               <p className="text-sm text-slate-400">
-                {draft.unpublished ? "Draft" : "Published"} ·{" "}
-                {new Date(draft.updated).toLocaleString()}
+                {draft.unpublished ? "Draft" : "Published"} · {new Date(draft.updated).toLocaleString()}
               </p>
             </Link>
           </li>

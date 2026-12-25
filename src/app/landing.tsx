@@ -1,140 +1,125 @@
-import Image from "next/image";
-import dayjsLogo from "@/../public/dayjs.png";
-import lodashLogo from "@/../public/lodash.png";
-import LocalDrafts from "@/components/LocalDrafts";
 import Link from "next/link";
+import { ArrowUpRight, Box, Braces, CalendarDays, FileText, Image as ImageIcon, Sigma } from "lucide-react";
+import LocalDrafts from "@/components/LocalDrafts";
 import Footer from "@/components/Footer";
-import Header from "@/components/Header";
+import Brand from "@/components/Brand";
 import { getIsAuthenticated } from "@/lib/actions/auth";
-import { Image as ImageIcon, Box as BoxIcon } from "lucide-react";
+import Playground from "./Playground";
 
-export default async function Home() {
-  const isAuthenticated = await getIsAuthenticated();
+const tools = [
+  { href: "/json", name: "JSON", detail: "Format & validate", Icon: Braces },
+  { href: "/md", name: "Markdown", detail: "Write & preview", Icon: FileText },
+  { href: "/dayjs", name: "Day.js", detail: "Work with dates", Icon: CalendarDays },
+  { href: "/lodash", name: "Lodash", detail: "Test utilities", Icon: Sigma },
+  { href: "/image", name: "Image editor", detail: "Draw & export", Icon: ImageIcon },
+  { href: "/3d", name: "3D editor", detail: "View STL & OBJ", Icon: Box },
+];
+
+export default async function LandingPage() {
+  const loggedIn = await getIsAuthenticated();
   return (
-    <div className="min-h-screen bg-[#18191a] text-white flex flex-col font-sans">
-      <Header
-        right={
-          <div className="flex gap-4">
-            {!isAuthenticated && (
+    <div className="flex min-h-dvh flex-col overflow-x-clip bg-[#101117] text-[#f7f6ff]">
+      <div className="mx-auto w-[90%] max-w-[1210px] flex-1">
+        <header className="flex h-[76px] items-center justify-between border-b border-white/10">
+          <Brand />
+          <nav
+            aria-label="Main"
+            className="flex items-center gap-4 text-sm text-[#cac9d9] sm:gap-8 [&_a:hover]:text-white"
+          >
+            <Link prefetch={false} href="/top">
+              Gallery
+            </Link>
+            <a className="hidden sm:inline" href="#tools">
+              Tools
+            </a>
+            <Link prefetch={false} href="/my">
+              My projects
+            </Link>
+            <Link
+              prefetch={false}
+              href={loggedIn ? "/profile" : "/signup"}
+              className="font-medium text-[#cbbcff]"
+            >
+              {loggedIn ? "Profile" : "Sign up"}
+            </Link>
+          </nav>
+        </header>
+        <main className="grid items-center gap-9 py-10 md:grid-cols-[.94fr_1.06fr] md:gap-[5%] md:py-[clamp(48px,8vh,104px)]">
+          <section className="min-w-0">
+            <h1 className="font-semibold tracking-[-.067em]">
+              <span className="mb-5 flex items-center gap-3 font-mono text-[11px] font-medium tracking-[.12em] text-[#c4b1ff] uppercase before:h-px before:w-6 before:bg-current">
+                HTML, CSS &amp; JavaScript playground
+              </span>
+              <span className="block text-[clamp(3.2rem,6.25vw,5.6rem)] leading-[1.01]">
+                Write code.
+                <br />
+                See it <em className="font-serif font-normal text-[#bfadff]">live.</em>
+              </span>
+            </h1>
+            <p className="mt-5 max-w-[395px] text-[17px] leading-relaxed text-[#b3b3c5]">
+              Edit a live example in your browser. Check errors as you type, save a draft and share a working
+              project.
+            </p>
+            <div className="mt-7 flex flex-wrap gap-3 text-sm font-semibold">
               <Link
-                href="/signup"
-                className="bg-blue-600 hover:bg-blue-700 text-white font-semibold px-5 py-2 rounded transition-colors"
+                prefetch={false}
+                id="new-project"
+                href="/project/new"
+                className="flex items-center gap-3 rounded-xl bg-[#bdacfa] px-5 py-3.5 text-[#14121d] hover:bg-[#d3c8ff]"
               >
-                Sign up
+                Open editor <ArrowUpRight size={17} />
               </Link>
-            )}
-            <Link
-              href="/top"
-              className="bg-green-600 hover:bg-green-700 text-white font-semibold px-5 py-2 rounded transition-colors"
-            >
-              Projects
+              <Link
+                prefetch={false}
+                href="/project/new?template=blank"
+                className="rounded-xl border border-white/20 px-4 py-3.5 hover:border-[#c5afff]"
+              >
+                Blank project
+              </Link>
+            </div>
+            <p className="mt-3 text-xs text-[#b4b4c5]">Drafts stay in this browser. Sign in to publish.</p>
+            <LocalDrafts latest />
+          </section>
+          <Playground />
+        </main>
+        <section id="tools" className="border-t border-white/10 py-8">
+          <div className="mb-4 flex flex-wrap items-baseline justify-between gap-3">
+            <h2 className="text-xl font-semibold tracking-tight">Browser tools</h2>
+            <Link prefetch={false} href="/top" className="text-sm text-[#cabaff] hover:underline">
+              Explore the project gallery ↗
             </Link>
           </div>
-        }
-      />
-
-      <main className="flex-1 flex flex-col items-center justify-center px-4 py-12">
-        <section className="max-w-xl w-full text-center">
-          <h1 className="text-3xl font-bold mb-4">Online HTML, CSS and JavaScript playground</h1>
-          <p className="text-lg mb-8 text-zinc-300">
-            Write code and see it run side by side. Find JavaScript errors as you type, save a draft in this browser and share a live project.
-          </p>
-          <div className="flex flex-col sm:flex-row gap-4 justify-center mb-8">
-            <Link
-              id="new-project"
-              href="/project/new"
-              className="bg-blue-600 hover:bg-blue-700 text-white font-semibold px-6 py-3 rounded transition-colors"
-            >
-              Open editor
-            </Link>
-            <Link
-              href="/project/new?template=blank"
-              className="rounded border border-slate-600 px-6 py-3 hover:bg-slate-800"
-            >
-              Blank project
-            </Link>
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+            {tools.map(({ name, detail, href, Icon }) => (
+              <Link
+                prefetch={false}
+                key={href}
+                href={href}
+                className="rounded-xl border border-white/10 bg-[#181920] p-4 hover:border-[#bbabec]"
+              >
+                <Icon size={20} className="mb-3 text-[#c1affb]" />
+                <h3 className="text-sm font-semibold">{name}</h3>
+                <p className="mt-1 text-xs text-[#adadbf]">{detail}</p>
+              </Link>
+            ))}
           </div>
-          <p className="text-sm text-zinc-400">
-            Drafts are saved in this browser. Sign in to publish.
-          </p>
-          <LocalDrafts latest />
           <nav
             aria-label="Starter examples"
-            className="mt-6 flex flex-wrap justify-center gap-4 text-sm text-teal-200"
+            className="mt-7 flex flex-wrap gap-x-6 gap-y-3 text-sm text-[#cbc5e1] [&_a:hover]:underline"
           >
-            <Link href="/project/new">Click counter</Link>
-            <Link href="/project/new?template=canvas">Canvas sketch</Link>
-            <Link href="/project/new?template=card">CSS card</Link>
+            <span className="text-[#aaaabc]">Start with</span>
+            <Link prefetch={false} href="/project/new">
+              Click counter
+            </Link>
+            <Link prefetch={false} href="/project/new?template=canvas">
+              Canvas sketch
+            </Link>
+            <Link prefetch={false} href="/project/new?template=card">
+              CSS card
+            </Link>
           </nav>
-          <Link className="mt-4 inline-block underline" href="/my">
-            My projects
-          </Link>
         </section>
-
-        {/* Tools Section */}
-        <section className="max-w-2xl w-full mt-16">
-          <h2 className="text-2xl font-bold mb-8 text-center">Tools</h2>
-          <div className="grid grid-cols-2 gap-4">
-            {/* First Row */}
-            <Link
-              href="/json"
-              className="bg-zinc-800 hover:bg-zinc-700 text-white font-semibold p-6 rounded-lg transition-colors flex flex-col items-center justify-center gap-3"
-            >
-              <div className="w-12 h-12 bg-blue-500 rounded-lg flex items-center justify-center">
-                <span className="text-white font-bold text-lg">{`{}`}</span>
-              </div>
-              <span className="text-lg">JSON</span>
-            </Link>
-            <Link
-              href="/md"
-              className="bg-zinc-800 hover:bg-zinc-700 text-white font-semibold p-6 rounded-lg transition-colors flex flex-col items-center justify-center gap-3"
-            >
-              <div className="w-12 h-12 bg-green-500 rounded-lg flex items-center justify-center">
-                <span className="text-white font-bold text-lg">MD</span>
-              </div>
-              <span className="text-lg">Markdown</span>
-            </Link>
-            {/* Second Row */}
-            <Link
-              href="/dayjs"
-              className="bg-zinc-800 hover:bg-zinc-700 text-white font-semibold p-6 rounded-lg transition-colors flex flex-col items-center justify-center gap-3"
-            >
-              <div className="w-12 h-12 bg-purple-500 rounded-lg flex items-center justify-center">
-                <Image unoptimized width={32} height={32} src={dayjsLogo} alt="Day.js" className="w-8 h-8" />
-              </div>
-              <span className="text-lg">Day.js</span>
-            </Link>
-            <Link
-              href="/lodash"
-              className="bg-zinc-800 hover:bg-zinc-700 text-white font-semibold p-6 rounded-lg transition-colors flex flex-col items-center justify-center gap-3"
-            >
-              <div className="w-12 h-12 bg-red-500 rounded-lg flex items-center justify-center">
-                <Image unoptimized width={32} height={32} src={lodashLogo} alt="Lodash" className="w-8 h-8" />
-              </div>
-              <span className="text-lg">Lodash</span>
-            </Link>
-            <Link
-              href="/image"
-              className="bg-zinc-800 hover:bg-zinc-700 text-white font-semibold p-6 rounded-lg transition-colors flex flex-col items-center justify-center gap-3"
-            >
-              <div className="w-12 h-12 bg-blue-500 rounded-lg flex items-center justify-center">
-                <ImageIcon className="w-8 h-8 text-white" />
-              </div>
-              <span className="text-lg">Image Editor</span>
-            </Link>
-            <Link
-              href="/3d"
-              className="bg-zinc-800 hover:bg-zinc-700 text-white font-semibold p-6 rounded-lg transition-colors flex flex-col items-center justify-center gap-3"
-            >
-              <div className="w-12 h-12 bg-purple-500 rounded-lg flex items-center justify-center">
-                <BoxIcon className="w-8 h-8 text-white" />
-              </div>
-              <span className="text-lg">3D View</span>
-            </Link>
-          </div>
-        </section>
-      </main>
-
+      </div>
       <Footer />
     </div>
   );

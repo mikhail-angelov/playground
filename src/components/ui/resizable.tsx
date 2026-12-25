@@ -43,8 +43,8 @@ function ResizableHandle({
       {...props}
     >
       {withHandle && (
-        <div className="bg-border z-10 flex h-4 w-3 items-center justify-center rounded-xs border">
-          <GripVerticalIcon className="size-2.5" />
+        <div className="z-10 flex h-8 w-3.5 items-center justify-center rounded-md border border-[#4e5668] bg-[#2b303c] text-[#c8d0de] hover:bg-[#455064]">
+          <GripVerticalIcon className="size-3" />
         </div>
       )}
     </ResizablePrimitive.PanelResizeHandle>

@@ -10,6 +10,8 @@ const types = {
   ".js": "application/javascript",
   ".css": "text/css",
   ".ts": "text/plain",
+  ".txt": "text/plain",
+  ".ttf": "font/ttf",
   ".woff2": "font/woff2",
   ".png": "image/png",
   ".svg": "image/svg+xml",
@@ -22,7 +24,7 @@ async function upload(directory, prefix, cacheControl) {
     const path = `${file.parentPath}/${file.name}`;
     const extension = extname(path);
     if (!types[extension]) throw new Error(`Unknown content type for ${path}`);
-    const compress = [".js", ".css", ".ts", ".svg"].includes(extension);
+    const compress = [".js", ".css", ".ts", ".txt", ".svg"].includes(extension);
     const data = await readFile(path);
     await s3.send(new PutObjectCommand({
       Bucket: bucket,
@@ -37,4 +39,5 @@ async function upload(directory, prefix, cacheControl) {
 }
 
 await upload("public/types", "types", "public, max-age=3600");
+await upload("public/monaco", "monaco", "public, max-age=31536000, immutable");
 await upload(".next/static", "_next/static", "public, max-age=31536000, immutable");

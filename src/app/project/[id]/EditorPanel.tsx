@@ -1,6 +1,6 @@
 import { goal } from "@/lib/analytics";
 import { useEffect, useRef, useState } from "react";
-import Editor, { type Monaco, type OnMount } from "@monaco-editor/react";
+import Editor, { type Monaco, type OnMount } from "@/components/MonacoEditor";
 import type { editor } from "monaco-editor";
 import { useProjectStore } from "@/components/providers/ProjectStoreProvider";
 import { contentFiles, type Content } from "@/dto/project.dto";

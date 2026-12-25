@@ -1,4 +1,3 @@
-import React from "react";
 import Link from "next/link";
 import ProjectTile from "./ProjectTile";
 import type { TopProject } from "@/services/projectsService";
@@ -6,9 +5,10 @@ import type { TopProject } from "@/services/projectsService";
 interface Props {
   projects: TopProject[];
   label: string;
+  featured?: boolean;
 }
 
-const ProjectList: React.FC<Props> = ({ projects, label }: Props) => {
+export default function ProjectList({ projects, label, featured = false }: Props) {
   if (!projects.length)
     return (
       <p className="p-6">
@@ -22,16 +22,11 @@ const ProjectList: React.FC<Props> = ({ projects, label }: Props) => {
     <ul
       id="project-list"
       aria-label={label}
-      className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 overflow-y-auto overflow-x-hidden flex-1 w-full max-w-[1500px] p-4 custom-scrollbar"
-      style={{
-        gridTemplateRows: "repeat(auto-fill, minmax(200px, 1fr))",
-      }}
+      className="grid w-full grid-cols-1 gap-5 py-5 sm:grid-cols-2 lg:grid-cols-3"
     >
-      {projects.map((project) => (
-        <ProjectTile project={project} key={project.id} />
+      {projects.map((project, index) => (
+        <ProjectTile project={project} key={project.id} spotlight={featured && index === 0} />
       ))}
     </ul>
   );
-};
-
-export default ProjectList;
+}

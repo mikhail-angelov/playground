@@ -1,48 +1,67 @@
 import type { TopProject } from "@/services/projectsService";
 import Link from "next/link";
-import React from "react";
 import Image from "next/image";
+import { ArrowUpRight, CodeXml } from "lucide-react";
 
-interface ProjectTileProps {
-  project: TopProject;
-}
+const covers = [
+  "from-[#513884] via-[#302354] to-[#17162c]",
+  "from-[#17615b] via-[#204345] to-[#152631]",
+  "from-[#833e44] via-[#512a4d] to-[#211b36]",
+  "from-[#365794] via-[#33326b] to-[#221e43]",
+];
 
-const ProjectTile: React.FC<ProjectTileProps> = ({ project }) => {
-  const nameId = `project-${project.id}-name`;
-  const hasName = Boolean(project.name.trim());
-
+export default function ProjectTile({ project, spotlight }: { project: TopProject; spotlight: boolean }) {
+  const name = project.name.trim() || "Untitled project";
   return (
-    <li className="bg-gray-800 shadow rounded overflow-hidden hover:shadow-xl hover:scale-105 transition-all duration-300 flex flex-col min-h-[180px]">
-      <div className="flex-1 flex items-center justify-center w-full">
-        <Link
-          id={`project-${project.id}`}
-          aria-labelledby={hasName ? nameId : undefined}
-          aria-label={hasName ? undefined : `Project ${project.id}`}
-          href={`/project/${project?.projectId}`}
-          className="w-full h-full flex items-center justify-center relative"
+    <li className={spotlight ? "sm:col-span-2" : ""}>
+      <Link
+        id={`project-${project.id}`}
+        prefetch={false}
+        href={`/project/${encodeURIComponent(project.projectId)}`}
+        aria-label={name}
+        className="group flex h-full flex-col overflow-hidden rounded-2xl border border-white/10 bg-[#1a1b24] transition-colors hover:border-[#baacf6] focus-visible:outline-2"
+      >
+        <div
+          className={`relative grid flex-1 place-items-center overflow-hidden bg-linear-to-br ${covers[project.id % covers.length]} ${spotlight ? "min-h-64 lg:min-h-80" : "min-h-52"}`}
         >
-          {project?.image ? (
+          {project.image ? (
             <Image
               src={project.image}
               alt=""
               fill
-              className="object-contain w-full h-full cursor-pointer"
-              unoptimized
-              sizes="100vw"
-              priority={false}
+              sizes={
+                spotlight
+                  ? "(min-width: 1280px) 800px, (min-width: 1024px) 62vw, 92vw"
+                  : "(min-width: 1280px) 390px, (min-width: 1024px) 31vw, (min-width: 640px) 46vw, 92vw"
+              }
+              className="object-contain motion-safe:transition-transform motion-safe:duration-300 group-hover:scale-[1.025]"
+              unoptimized={!project.image.startsWith("/covers/")}
+              priority={spotlight}
             />
           ) : (
-            <span className="text-gray-200">{project.name || "Untitled project"}</span>
+            <span
+              aria-hidden
+              className="max-w-[85%] truncate font-serif text-5xl italic tracking-tight text-white/90"
+            >
+              {name}
+            </span>
           )}
-        </Link>
-      </div>
-      <div className="px-2 py-1 bg-gray-900 w-full flex-shrink-0">
-        <h3 id={nameId} className="text-xs font-bold truncate text-gray-100 text-center">
-          {project.name}
-        </h3>
-      </div>
+          {spotlight && (
+            <span className="absolute top-4 left-4 rounded-full bg-[#151322]/90 px-3 py-1 font-mono text-[11px] font-medium tracking-wide text-[#d3c7ff]">
+              Latest release
+            </span>
+          )}
+        </div>
+        <div className="flex items-center justify-between gap-4 px-5 py-4">
+          <div className="min-w-0">
+            <h3 className="truncate font-semibold tracking-tight">{name}</h3>
+            <span className="mt-1 flex items-center gap-2 text-xs text-[#b8b8cb]">
+              <CodeXml size={14} /> View source &amp; run
+            </span>
+          </div>
+          <ArrowUpRight size={20} className="shrink-0 text-[#bdb3df] group-hover:text-white" />
+        </div>
+      </Link>
     </li>
   );
-};
-
-export default ProjectTile;
+}

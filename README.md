@@ -44,6 +44,13 @@ To get started with Playground, follow these steps:
 
 ## Building for Production
 
+The single-stage Docker build uses Node.js 26 on Alpine. BuildKit caches npm
+downloads outside the image. The build disables npm install scripts, keeps
+the matching musl binary bundled with
+`better-sqlite3` 13.2 and opens an in-memory database to verify it. A missing
+or incompatible binary fails the build. No SQLite compiler toolchain is
+required. Playwright stays outside the runtime.
+
 To build the application for production, run:
 
 ```bash
@@ -56,7 +63,9 @@ Local builds serve assets from the application. The release workflow sets
 both the Next.js build and the Docker build. After building, it runs
 `node scripts/publish-static.mjs` with the bucket-specific GitHub secrets
 `STATIC_ACCESS_KEY_ID` and `STATIC_SECRET_ACCESS_KEY`. It uploads the same
-build's hashed files and the two library declarations. Keep previous files
+build's hashed files, the versioned Monaco editor and the two library declarations.
+The dev and build scripts stage Monaco's browser files from the locked npm
+package. Only the release workflow uploads them. Keep previous files
 available for existing tabs and rollbacks. The bucket allows anonymous object
 reads and CORS from https://js2go.ru. User projects stay in a separate bucket.
 

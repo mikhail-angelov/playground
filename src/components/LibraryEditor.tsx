@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Editor, { type Monaco } from "@monaco-editor/react";
+import Editor, { type Monaco } from "@/components/MonacoEditor";
 
 export default function LibraryEditor({
   library,

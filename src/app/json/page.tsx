@@ -1,7 +1,7 @@
 "use client";
 import { goal } from "@/lib/analytics";
 import React, { useState } from "react";
-import Editor from "@monaco-editor/react";
+import Editor from "@/components/MonacoEditor";
 import { Button } from "@/components/ui/button";
 import {
   ResizableHandle,

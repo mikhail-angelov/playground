@@ -33,14 +33,10 @@ export default function PublishButton() {
     location.assign("/draft/" + copy.projectId);
   }
 
-  if (conflict || !editable)
-    return <Button onClick={fork}>{conflict ? "Save copy" : "Fork"}</Button>;
+  if (conflict || !editable) return <Button onClick={fork}>{conflict ? "Save copy" : "Fork"}</Button>;
   return (
     <>
-      <Button
-        className="bg-teal-200 text-slate-950 hover:bg-teal-100"
-        onClick={() => setOpen(true)}
-      >
+      <Button className="bg-[#b3efb1] text-[#11141a] hover:bg-[#ccffca]" onClick={() => setOpen(true)}>
         {draft.publishedBy ? "Share" : "Publish"}
       </Button>
       <Dialog
@@ -57,9 +53,7 @@ export default function PublishButton() {
           {!user.id ? (
             saved ? (
               <>
-                <p>
-                  Sign in to publish. Open the email link in this browser to return to this draft.
-                </p>
+                <p>Sign in to publish. Open the email link in this browser to return to this draft.</p>
                 <a
                   className="rounded bg-teal-200 p-2 text-center font-medium text-slate-950"
                   href={"/signup?returnTo=" + encodeURIComponent(localPath + "?share=1")}
