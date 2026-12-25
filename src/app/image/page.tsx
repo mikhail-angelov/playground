@@ -1,4 +1,5 @@
 "use client";
+import { goal } from "@/lib/analytics";
 import React, { useEffect, useRef, useState } from "react";
 import {
   ResizableHandle,
@@ -349,6 +350,7 @@ export default function Page() {
         const blob = await response.blob();
         await writable.write(blob);
         await writable.close();
+        goal("tool_use", "image");
         return;
       } catch (err: any) {
         if (err.name === 'AbortError') return;
@@ -361,6 +363,7 @@ export default function Page() {
     link.download = "image-editor-export.png";
     link.href = dataURL;
     link.click();
+    goal("tool_use", "image");
   };
 
   return (
@@ -371,7 +374,7 @@ export default function Page() {
             <HomeButton />
             <div className="flex items-center space-x-2 bg-zinc-900 border border-zinc-800 px-3 py-1.5 rounded-lg">
               <ImageIcon className="w-4 h-4 text-blue-400" />
-              <span className="text-sm font-medium">Image Editor</span>
+              <h1 className="text-sm font-medium">Image Editor</h1>
             </div>
           </div>
         }

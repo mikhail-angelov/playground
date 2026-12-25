@@ -1,4 +1,5 @@
 "use client";
+import { goal } from "@/lib/analytics";
 import React, { useState, useEffect, useRef } from "react";
 import ReactMarkdown from "react-markdown";
 import Editor from "@monaco-editor/react";
@@ -62,7 +63,9 @@ export default function Page() {
     });
   };
 
+  const edited = useRef(false);
   const handleInputChange = (value?: string) => {
+    if (!edited.current) edited.current = goal("tool_use", "md");
     setMarkdownInput(value || "");
   };
 
@@ -72,9 +75,7 @@ export default function Page() {
         left={
           <div className="flex items-center space-x-4">
             <HomeButton />
-            <Label className="border border-gray-700 p-2 h-[36px] rounded-lg">
-              Markdown Editor
-            </Label>
+            <h1 className="text-sm font-medium">Markdown Editor</h1>
           </div>
         }
         right={

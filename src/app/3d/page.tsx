@@ -1,4 +1,5 @@
 "use client";
+import { goal } from "@/lib/analytics";
 import React, { useEffect, useRef, useState, Suspense } from "react";
 import {
   ResizableHandle,
@@ -326,7 +327,9 @@ export default function Page() {
   const selectedObject = objects.find((obj) => obj.id === selectedId) || null;
 
   // Function to update objects and push to undo stack
+  const edited = useRef(false);
   const updateObjects = (newObjects: CadObject[]) => {
+    if (!edited.current) edited.current = goal("tool_use", "3d");
     setUndoStack((prev) => [...prev, objects]);
     setRedoStack([]);
     setObjects(newObjects);
@@ -793,7 +796,7 @@ export default function Page() {
             <HomeButton />
             <div className="flex items-center space-x-2 bg-zinc-900 border border-zinc-800 px-3 py-1.5 rounded-lg">
               <ImageIcon className="w-4 h-4 text-blue-400" />
-              <span className="text-sm font-medium">3D CAD</span>
+              <h1 className="text-sm font-medium">3D Model Editor</h1>
             </div>
           </div>
         }

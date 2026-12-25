@@ -1,4 +1,5 @@
 "use client";
+import { goal } from "@/lib/analytics";
 import React, { useState, useActionState } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
@@ -19,6 +20,7 @@ export default function SignUpPage() {
         new URLSearchParams(location.search).get("returnTo") ?? undefined,
       );
       if (result?.ok) {
+        goal("login_request");
         toast.success("Check your email for the login link!");
       }
       return result;

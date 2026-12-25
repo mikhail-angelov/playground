@@ -1,3 +1,4 @@
+import { goal } from "@/lib/analytics";
 import { useEffect, useRef, useState } from "react";
 import Editor, { type Monaco, type OnMount } from "@monaco-editor/react";
 import type { editor } from "monaco-editor";
@@ -24,9 +25,11 @@ export default function EditorPanel({
   const [instance, setInstance] = useState<Monaco>();
   const [checked, setChecked] = useState(true);
   const [unavailable, setUnavailable] = useState(false);
+  const edited = useRef(false);
   const view = useRef<editor.IStandaloneCodeEditor | null>(null);
   const mount: OnMount = (editor, monaco) => {
     view.current = editor;
+    goal("editor_open");
     setInstance(monaco);
   };
 
@@ -131,6 +134,7 @@ export default function EditorPanel({
               view.current?.getModel()?.uri.toString() === root + file &&
               value !== files[file]
             ) {
+              if (!edited.current) edited.current = goal("code_edit");
               setContent({ [file]: value });
             }
           }}

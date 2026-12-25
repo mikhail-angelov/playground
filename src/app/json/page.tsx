@@ -1,4 +1,5 @@
 "use client";
+import { goal } from "@/lib/analytics";
 import React, { useState } from "react";
 import Editor from "@monaco-editor/react";
 import { Button } from "@/components/ui/button";
@@ -34,6 +35,7 @@ export default function Page() {
       const parsed = JSON.parse(inputJson);
       const formatted = JSON.stringify(parsed, null, 2);
       setFormattedJson(formatted);
+      goal("tool_use", "json");
     } catch (err) {
       const errorMessage = err instanceof Error ? err.message : "Invalid JSON";
       setError(errorMessage);
@@ -56,9 +58,7 @@ export default function Page() {
         left={
           <div className="flex items-center space-x-4">
             <HomeButton />
-            <Label className="border border-gray-700 p-2 h-[36px] rounded-lg">
-              JSON Formatter
-            </Label>
+            <h1 className="text-sm font-medium">JSON Formatter and Validator</h1>
           </div>
         }
         right={

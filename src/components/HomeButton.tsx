@@ -14,7 +14,7 @@ const HomeButton: React.FC = () => {
 
   return (
     <Link href={href} passHref>
-      <h1 className="text-2xl font-bold tracking-tight">JS2Go</h1>
+      <span className="text-2xl font-bold tracking-tight">JS2Go</span>
       {/* <Image src={catImage} alt="Home" className="max-w-10 h-auto" /> */}
     </Link>
   );

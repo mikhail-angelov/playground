@@ -1,3 +1,4 @@
+import { AnalyticsSettings } from "./Analytics";
 import React from "react";
 import { GithubIcon } from "lucide-react";
 
@@ -29,6 +30,7 @@ const Footer: React.FC<FooterProps> = ({
         </span>
       )}
       {center}
+      <AnalyticsSettings />
       {right || (
         <span className="flex">
           <span>&copy; {new Date().getFullYear()} ѣ.</span>

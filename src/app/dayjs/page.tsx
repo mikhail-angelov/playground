@@ -1,11 +1,11 @@
 "use client";
+import { goal } from "@/lib/analytics";
 import React, { useState, useEffect, useRef } from "react";
 import LibraryEditor from "@/components/LibraryEditor";
 import { Button } from "@/components/ui/button";
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "@/components/ui/resizable";
 import HomeButton from "@/components/HomeButton";
 import AuthButtons from "@/components/AuthButtons";
-import { Label } from "@/components/ui/label";
 import Footer from "@/components/Footer";
 import Header from "@/components/Header";
 import Link from "next/link";
@@ -78,7 +78,7 @@ export default function Page() {
           <div className="flex items-center space-x-4">
             <HomeButton />
 
-            <Label className="border border-gray-700 p-2 h-[36px] rounded-lg">Day.js</Label>
+            <h1 className="text-sm font-medium">Day.js Playground</h1>
           </div>
         }
         right={
@@ -92,7 +92,7 @@ export default function Page() {
           <div className="flex justify-between items-center bg-gray-800 px-2 py-1">
             <div className="flex items-center gap-4">
               <Image src={logo} alt="logo" className="max-w-6 h-auto ml-2" />
-              <Button onClick={() => setIframeContent(content)} variant="outline">
+              <Button onClick={() => { goal("tool_use", "dayjs"); setIframeContent(content); }} variant="outline">
                 Run ▶
               </Button>
             </div>

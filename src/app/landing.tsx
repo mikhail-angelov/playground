@@ -33,10 +33,9 @@ export default async function Home() {
 
       <main className="flex-1 flex flex-col items-center justify-center px-4 py-12">
         <section className="max-w-xl w-full text-center">
-          <h2 className="text-3xl font-bold mb-4">Write code. See it run.</h2>
+          <h1 className="text-3xl font-bold mb-4">Online HTML, CSS and JavaScript playground</h1>
           <p className="text-lg mb-8 text-zinc-300">
-            Edit HTML, CSS and JavaScript side by side with a live preview. Try a click counter or
-            start from scratch.
+            Write code and see it run side by side. Find JavaScript errors as you type, save a draft in this browser and share a live project.
           </p>
           <div className="flex flex-col sm:flex-row gap-4 justify-center mb-8">
             <Link
@@ -72,7 +71,7 @@ export default async function Home() {
 
         {/* Tools Section */}
         <section className="max-w-2xl w-full mt-16">
-          <h3 className="text-2xl font-bold mb-8 text-center">Tools</h3>
+          <h2 className="text-2xl font-bold mb-8 text-center">Tools</h2>
           <div className="grid grid-cols-2 gap-4">
             {/* First Row */}
             <Link

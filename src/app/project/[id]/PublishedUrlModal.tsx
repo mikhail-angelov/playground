@@ -1,3 +1,4 @@
+import { goal } from "@/lib/analytics";
 import { useEffect, useRef, useState, type PointerEvent } from "react";
 import { toast } from "sonner";
 import { useProjectStore } from "@/components/providers/ProjectStoreProvider";
@@ -75,15 +76,18 @@ export default function PublishedUrlModal({
         }),
       });
       if (!response.ok) {
+        goal("publish_error");
         setSignIn(response.status === 401);
         const result = await response.json().catch(() => null);
         setError(result?.error ?? "Publishing failed. Please retry.");
         return;
       }
       published(userId, tags);
+      goal("project_publish");
       setCover(undefined);
       toast.success("Project published");
     } catch {
+      goal("publish_error");
       setError("Could not publish. Check your connection and retry.");
     } finally {
       setBusy(false);
@@ -115,6 +119,7 @@ export default function PublishedUrlModal({
                   onClick={async () => {
                     try {
                       await navigator.clipboard.writeText(link);
+                      goal("share_copy");
                       toast.success("Link copied");
                     } catch {
                       toast.error("Select and copy the link manually.");

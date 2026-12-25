@@ -1,3 +1,4 @@
+import { goal } from "@/lib/analytics";
 import React from "react";
 import { Button } from "@/components/ui/button";
 import { Copy, SparklesIcon } from "lucide-react";
@@ -79,6 +80,7 @@ const AiPanel = ({
     }
     setUndo({ before: fileContents, applied: { ...fileContents, ...codeSummary } });
     setContent(codeSummary);
+    goal("ai_apply");
     const message = `Code applied to ${files.join(", ")}`;
     setApplyFeedback({ status: "applied", message });
     toast.success(message);
@@ -93,6 +95,8 @@ const AiPanel = ({
 
   const handleRequestAi = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (!text.trim() || isLoading) return;
+    goal("ai_request");
     requestAi(text, fileContents);
     setApplyFeedback(null);
     setText("");

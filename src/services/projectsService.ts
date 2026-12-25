@@ -61,7 +61,6 @@ export async function generatePreviewHtml({
     const projectUrl = `${baseUrl}/project/${projectId}`;
     const description = `${name} app`;
     const cssContent = content["style.css"] ?? "";
-    const yandexMetricaId = process.env.YANDEX_METRICA_ID || "";
     return ejs.render(previewTemplate, {
       name,
       description,
@@ -70,7 +69,6 @@ export async function generatePreviewHtml({
       body: projectBody(content),
       cssContent,
       projectId,
-      yandexMetricaId,
     });
   } catch (error) {
     console.error("generatePreviewHtml:", error);

@@ -1,5 +1,6 @@
 "use client";
 
+import { goal } from "@/lib/analytics";
 import { use, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useAuth } from "@/components/providers/AuthProvider";
@@ -36,6 +37,7 @@ export default function Project({
             "This draft lives in the browser where you created it. Open it there or ask for a published link.",
           );
         setInitial({ draft, saved: true });
+        goal("draft_restore");
       } else if (published) {
         let local: Draft | null = null;
         if (published.isMy) {

@@ -1,3 +1,4 @@
+import { goal } from "@/lib/analytics";
 import { use, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { useAuth } from "@/components/providers/AuthProvider";
@@ -28,6 +29,7 @@ export default function PublishButton() {
       fileContents: draft.fileContents,
     };
     if (!saveDraft(copy)) return toast.error("Cannot save the copy. Check browser storage.");
+    goal("project_fork");
     location.assign("/draft/" + copy.projectId);
   }
 

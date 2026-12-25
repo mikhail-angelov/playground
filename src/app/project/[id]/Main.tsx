@@ -1,5 +1,6 @@
 "use client";
 
+import { goal } from "@/lib/analytics";
 import { use, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { Play, Square, Sparkles } from "lucide-react";
@@ -37,6 +38,11 @@ export default function Main({ fresh }: { fresh: boolean }) {
     setTab("preview");
   }, [files]);
 
+  const runManually = useCallback(() => {
+    goal("preview_run");
+    start();
+  }, [start]);
+
   useEffect(() => {
     if (!auto || !changed) return;
     const timeout = setTimeout(() => setRun((last) => ({ files, number: last.number + 1 })), 600);
@@ -47,12 +53,12 @@ export default function Main({ fresh }: { fresh: boolean }) {
     function shortcut(event: KeyboardEvent) {
       if ((event.ctrlKey || event.metaKey) && event.key === "Enter" && tab !== "ai") {
         event.preventDefault();
-        start();
+        runManually();
       }
     }
     window.addEventListener("keydown", shortcut, true);
     return () => window.removeEventListener("keydown", shortcut, true);
-  }, [start, tab]);
+  }, [runManually, tab]);
 
   function jump(target: Position) {
     select(target.file);
@@ -108,7 +114,7 @@ export default function Main({ fresh }: { fresh: boolean }) {
           className="bg-teal-200 font-semibold text-slate-950"
           aria-controls="application-preview"
           title="Run (Ctrl/⌘ + Enter)"
-          onClick={start}
+          onClick={runManually}
         >
           <Play className="mr-1 inline size-4" />
           Run
@@ -215,12 +221,12 @@ export default function Main({ fresh }: { fresh: boolean }) {
               running={!!run.number}
               stale={changed}
               onJump={jump}
-              onStart={start}
+              onStart={runManually}
             />
           </div>
           {user.hasAi && editable && (
             <div className={tab === "ai" ? "h-full" : "hidden"}>
-              <AiPanel explanation={explanation} onPreview={start} />
+              <AiPanel explanation={explanation} onPreview={runManually} />
             </div>
           )}
         </ResizablePanel>

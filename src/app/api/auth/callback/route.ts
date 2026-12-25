@@ -14,7 +14,9 @@ export async function GET(req: NextRequest) {
 
     const path = searchParams.get("returnTo") ?? "";
     const target = /^\/draft\/[\w-]+(\?share=1)?$/.test(path) ? path : "/";
-    const res = NextResponse.redirect(new URL(target, APP_URL));
+    const destination = new URL(target, APP_URL);
+    destination.searchParams.set("signed_in", "1");
+    const res = NextResponse.redirect(destination);
     res.cookies.set(AUTH_COOKIE, sessionToken, {
       httpOnly: true,
       secure: process.env.NODE_ENV === "production",

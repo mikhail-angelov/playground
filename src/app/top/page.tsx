@@ -1,3 +1,4 @@
+import { pageMetadata } from "@/lib/seo";
 import { getBestProjects } from "@/services/projectsService";
 import React from "react";
 import ProjectList from "./ProjectList";
@@ -7,6 +8,7 @@ import AuthButtons from "@/components/AuthButtons";
 import Footer from "@/components/Footer";
 import ProjectTabs from "@/components/ProjectTabs";
 
+export const metadata = pageMetadata("/top");
 export const dynamic = "force-dynamic";
 
 export default function Top() {
@@ -25,6 +27,8 @@ export default function Top() {
       />
       <main aria-label="Projects" className="flex flex-col items-center flex-1 pt-4">
         <ProjectTabs active="top" />
+        <h1 className="mt-6 text-2xl font-bold">Latest frontend projects</h1>
+        <p className="px-4 pt-2 text-center text-slate-400">Open a project to see its source, run it or fork your own copy.</p>
         <ProjectList projects={topProjects} label="Latest projects" />
       </main>
       <Footer />
