@@ -1,0 +1,9 @@
+**
+!package.json
+!package-lock.json
+!next.config.js
+!dist/
+!public/
+!.next/
+.next/cache/
+.next/trace

@@ -22,7 +22,8 @@ export default function LibraryEditor({
     const diagnostics = defaults.getDiagnosticsOptions();
     const controller = new AbortController();
     let declaration: { dispose: () => void } | undefined;
-    fetch(`/types/${library}.d.ts`, { signal: controller.signal })
+    const prefix = process.env.NEXT_PUBLIC_ASSET_PREFIX || "";
+    fetch(`${prefix}/types/${library}.d.ts`, { signal: controller.signal })
       .then((response) => {
         if (!response.ok) throw new Error("Missing declarations");
         return response.text();

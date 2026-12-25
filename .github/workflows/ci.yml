@@ -37,6 +37,8 @@ jobs:
     runs-on: ubuntu-latest
     needs:
       - test
+    env:
+      NEXT_PUBLIC_ASSET_PREFIX: https://js2go-static.storage.yandexcloud.net
 
     steps:
       - name: Checkout
@@ -47,6 +49,13 @@ jobs:
 
       - name: Build project
         run: npm run build
+
+      - name: Publish static assets
+        if: github.event_name == 'push'
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.STATIC_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.STATIC_SECRET_ACCESS_KEY }}
+        run: node scripts/publish-static.mjs
 
       - name: Prepare image name
         id: image
@@ -80,6 +89,7 @@ jobs:
         with:
           context: .
           file: ./Dockerfile
+          build-args: NEXT_PUBLIC_ASSET_PREFIX=${{ env.NEXT_PUBLIC_ASSET_PREFIX }}
           platforms: linux/amd64
           push: ${{ github.event_name != 'pull_request' }}
           tags: ${{ steps.meta.outputs.tags }}

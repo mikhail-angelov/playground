@@ -90,7 +90,7 @@ export default function Page() {
         <ResizablePanel>
           <div className="flex justify-between items-center bg-gray-800 px-2 py-1">
             <div className="flex items-center gap-4">
-              <Image src={logo} alt="logo" className="max-w-6 h-auto ml-2" />
+              <Image unoptimized src={logo} alt="logo" className="max-w-6 h-auto ml-2" />
               <Button onClick={() => { goal("tool_use", "lodash"); setIframeContent(content); }} variant="outline">
                 Run ▶
               </Button>

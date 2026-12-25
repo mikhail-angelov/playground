@@ -50,7 +50,15 @@ To build the application for production, run:
 npm run build
 ```
 
-This will create an optimized build of your application in the `dist` directory.
+The Next.js build lives in `.next` and the Socket.IO server in `dist`.
+Local builds serve assets from the application. The release workflow sets
+`NEXT_PUBLIC_ASSET_PREFIX=https://js2go-static.storage.yandexcloud.net` during
+both the Next.js build and the Docker build. After building, it runs
+`node scripts/publish-static.mjs` with the bucket-specific GitHub secrets
+`STATIC_ACCESS_KEY_ID` and `STATIC_SECRET_ACCESS_KEY`. It uploads the same
+build's hashed files and the two library declarations. Keep previous files
+available for existing tabs and rollbacks. The bucket allows anonymous object
+reads and CORS from https://js2go.ru. User projects stay in a separate bucket.
 
 ## Search and analytics
 

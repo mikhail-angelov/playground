@@ -1,4 +1,6 @@
 import Image from "next/image";
+import dayjsLogo from "@/../public/dayjs.png";
+import lodashLogo from "@/../public/lodash.png";
 import LocalDrafts from "@/components/LocalDrafts";
 import Link from "next/link";
 import Footer from "@/components/Footer";
@@ -98,7 +100,7 @@ export default async function Home() {
               className="bg-zinc-800 hover:bg-zinc-700 text-white font-semibold p-6 rounded-lg transition-colors flex flex-col items-center justify-center gap-3"
             >
               <div className="w-12 h-12 bg-purple-500 rounded-lg flex items-center justify-center">
-                <Image width={32} height={32} src="/dayjs.png" alt="Day.js" className="w-8 h-8" />
+                <Image unoptimized width={32} height={32} src={dayjsLogo} alt="Day.js" className="w-8 h-8" />
               </div>
               <span className="text-lg">Day.js</span>
             </Link>
@@ -107,7 +109,7 @@ export default async function Home() {
               className="bg-zinc-800 hover:bg-zinc-700 text-white font-semibold p-6 rounded-lg transition-colors flex flex-col items-center justify-center gap-3"
             >
               <div className="w-12 h-12 bg-red-500 rounded-lg flex items-center justify-center">
-                <Image width={32} height={32} src="/lodash.png" alt="Lodash" className="w-8 h-8" />
+                <Image unoptimized width={32} height={32} src={lodashLogo} alt="Lodash" className="w-8 h-8" />
               </div>
               <span className="text-lg">Lodash</span>
             </Link>
