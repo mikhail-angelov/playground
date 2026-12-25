@@ -36,7 +36,6 @@ describe("projectsService", () => {
       .run();
   });
 
-
   it("getBestProjectsWithDb returns projects", () => {
     const result = projectsService.getBestProjectsWithDb(db, 1);
     expect(result).toHaveLength(1);
@@ -61,7 +60,6 @@ describe("projectsService", () => {
     expect(result).toHaveLength(0);
   });
 
-
   it("upload creates a new project and getProject returns it", async () => {
     // Insert a new user
     db.insert(users).values({ id: 2, email: "user2@example.com" }).run();
@@ -78,11 +76,7 @@ describe("projectsService", () => {
     });
     expect(result.name).toBe("New Project");
     expect(result.projectId).toBe(projectId);
-    const fetched = await projectsService.getProject(
-      projectId,
-      "user2@example.com",
-      db
-    );
+    const fetched = await projectsService.getProject(projectId, "user2@example.com", db);
     expect(fetched.name).toBe("New Project");
     expect(fetched.projectId).toBe(projectId);
     expect(fetched.email).toBe("user2@example.com");
@@ -102,33 +96,27 @@ describe("projectsService", () => {
         email: "other@example.com",
         tags: ["dup"],
         dbInstance: db,
-      })
+      }),
     ).rejects.toThrow("File with the same key already exists for another user");
   });
 
-
   it("updateProject updates project fields", async () => {
     // Update the existing project
-    await projectsService.updateProject("abc123", { name: "Updated Name" }, db);
-    const updated = await projectsService.getProject(
-      "abc123",
-      "test@example.com",
-      db
-    );
+    await projectsService.updateProject("abc123", 1, { name: "Updated Name" }, db);
+    const updated = await projectsService.getProject("abc123", "test@example.com", db);
     expect(updated.name).toBe("Updated Name");
   });
 
   it("updateProject does not throw for non-existent project", async () => {
     // Should not throw, but also not update anything
     await expect(
-      projectsService.updateProject("notfound", { name: "Nope" }, db)
+      projectsService.updateProject("notfound", 1, { name: "Nope" }, db),
     ).resolves.not.toThrow();
     // Still not found
-    await expect(
-      projectsService.getProject("notfound", "nobody@example.com", db)
-    ).rejects.toThrow("Project not found");
+    await expect(projectsService.getProject("notfound", "nobody@example.com", db)).rejects.toThrow(
+      "Project not found",
+    );
   });
-
 
   it("upload throws if required fields are missing", async () => {
     await expect(
@@ -138,26 +126,27 @@ describe("projectsService", () => {
         projectId: "",
         content: {},
         image: "",
-        userId: undefined as any,
+        // @ts-expect-error Exercise invalid runtime input.
+        userId: undefined,
         email: "",
         tags: [],
         dbInstance: db,
-      })
+      }),
     ).rejects.toThrow();
   });
 
   it("updateProject with empty updates throws error", async () => {
-    await expect(
-      projectsService.updateProject("abc123", {}, db)
-    ).rejects.toThrow("No values to set");
+    await expect(projectsService.updateProject("abc123", 1, {}, db)).rejects.toThrow(
+      "No values to set",
+    );
   });
 
   it("getProject throws for null/undefined projectId", async () => {
+    // @ts-expect-error Exercise a null ID.
+    await expect(projectsService.getProject(null, "test@example.com", db)).rejects.toThrow();
     await expect(
-      projectsService.getProject(null as any, "test@example.com", db)
-    ).rejects.toThrow();
-    await expect(
-      projectsService.getProject(undefined as any, "test@example.com", db)
+      // @ts-expect-error Exercise an absent ID.
+      projectsService.getProject(undefined, "test@example.com", db),
     ).rejects.toThrow();
   });
 
@@ -174,7 +163,7 @@ describe("projectsService", () => {
         email: "imgfail@example.com",
         tags: ["fail"],
         dbInstance: db,
-      })
+      }),
     ).resolves.toBeDefined();
     const fetched = await projectsService.getProject(projectId, "imgfail@example.com", db);
     expect(fetched.name).toBe("Bad Image");
@@ -199,7 +188,7 @@ describe("generatePreviewHtml", () => {
   beforeAll(() => {
     // Patch ejs.renderFile to use our test template string
     (ejs.renderFile as jest.Mock).mockImplementation((_, data) =>
-      Promise.resolve(ejs.render(previewTemplate, data))
+      Promise.resolve(ejs.render(previewTemplate, data)),
     );
   });
 
@@ -218,9 +207,7 @@ describe("generatePreviewHtml", () => {
     expect(result).toContain("<h1>Hello World</h1>");
     expect(result).toContain("body { background: #fff; }");
     expect(result).toContain("console.log('Hello');");
-    expect(result).toContain(
-      '<div id="project-content"><h1>Hello World</h1></div>'
-    );
+    expect(result).toContain('<div id="project-content"><h1>Hello World</h1></div>');
   });
 
   it("should handle missing content gracefully", async () => {

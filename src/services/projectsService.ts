@@ -1,99 +1,74 @@
-import { db as defaultDb, users, projects, Project } from "@/db";
-import { eq } from "drizzle-orm";
+import { db as defaultDb, projects, type Project } from "@/db";
+import { and, desc, eq } from "drizzle-orm";
 import ejs from "ejs";
 import { v4 } from "uuid";
 import { uploadFileToS3 } from "./s3Service";
 import { previewTemplate } from "./preview.ejs";
 import zlib from "zlib";
-import { ProjectDto } from "@/dto/project.dto";
+import { projectBody } from "@/lib/actions/preview";
+import type { ProjectDto } from "@/dto/project.dto";
 
 export type TopProject = {
   id: number;
   projectId: string;
   name: string;
   image: string | null;
-  userEmail: string | null;
 };
 
+export class ProjectOwnershipError extends Error {}
 
-export function getBestProjects(limit: number = 9): TopProject[] {
+const card = {
+  id: projects.id,
+  projectId: projects.projectId,
+  name: projects.name,
+  image: projects.image,
+};
+
+export function getBestProjects(limit = 9) {
   return getBestProjectsWithDb(defaultDb, limit);
 }
 
-export function getBestProjectsWithDb(dbInstance: typeof defaultDb, limit: number = 9): TopProject[] {
-  const topProjects = dbInstance
-    .select({
-      id: projects.id,
-      projectId: projects.projectId,
-      name: projects.name,
-      image: projects.image,
-      userEmail: users.email,
-    })
-    .from(projects)
-    .innerJoin(users, eq(projects.userId, users.id))
-    .limit(limit)
-    .all();
-
-  return topProjects.map((proj) => ({
-    ...proj,
-  }));
+export function getBestProjectsWithDb(db: typeof defaultDb, limit = 9): TopProject[] {
+  return db.select(card).from(projects).orderBy(desc(projects.id)).limit(limit).all();
 }
 
-
-export function getMyProjects(userId: number): TopProject[] {
+export function getMyProjects(userId: number) {
   return getMyProjectsWithDb(defaultDb, userId);
 }
 
-export function getMyProjectsWithDb(dbInstance: typeof defaultDb, userId: number): TopProject[] {
-  const items = dbInstance
-    .select({
-      id: projects.id,
-      projectId: projects.projectId,
-      name: projects.name,
-      image: projects.image,
-      userEmail: users.email,
-    })
+export function getMyProjectsWithDb(db: typeof defaultDb, userId: number) {
+  return db
+    .select({ ...card, userEmail: projects.email })
     .from(projects)
-    .innerJoin(users, eq(projects.userId, users.id))
     .where(eq(projects.userId, userId))
+    .orderBy(desc(projects.id))
     .all();
-
-  return items.map((proj) => ({
-    ...proj,
-  }));
 }
 
 export async function generatePreviewHtml({
   name,
   projectId,
   content,
+  image,
 }: {
   name: string;
   projectId: string;
   content: Record<string, string>;
+  image?: string | null;
 }): Promise<string> {
   try {
     const baseUrl = process.env.APP_URL || "http://localhost:3000";
     const projectUrl = `${baseUrl}/project/${projectId}`;
-    const image = `${baseUrl}/${projectId}.png`;
-    const description = `${name} app` || "js2go.ru";
-    const htmlContent =
-      Object.entries(content).find(([key]) => key.includes(".html"))?.[1] || "";
-    const cssContent =
-      Object.entries(content).find(([key]) => key.includes(".css"))?.[1] || "";
-    const jsContent =
-      Object.entries(content).find(([key]) => key.includes(".js"))?.[1] || "";
-
-    // Get Yandex Metrica ID from env
-    const yandexMetricaId = process.env.YANDEX_METRICA_ID || '';
+    const description = `${name} app`;
+    const cssContent = content["style.css"] ?? "";
+    const yandexMetricaId = process.env.YANDEX_METRICA_ID || "";
     return ejs.render(previewTemplate, {
       name,
       description,
       projectUrl,
       image,
-      htmlContent,
+      body: projectBody(content),
       cssContent,
-      jsContent,
       projectId,
       yandexMetricaId,
     });
@@ -116,7 +91,7 @@ export async function upload({
   name: string;
   projectId: string;
   content: Record<string, string>;
-  image: string;
+  image?: string;
   userId: number;
   email: string;
   tags: string[];
@@ -128,12 +103,10 @@ export async function upload({
     .where(eq(projects.projectId, projectId))
     .get();
   if (existingProject && existingProject.userId != userId) {
-    console.log(
-      `File ${projectId} with the same key already exists for another user: ${existingProject.userId}, but current user is ${userId}`,
-    );
-    throw new Error("File with the same key already exists for another user");
+    throw new ProjectOwnershipError("File with the same key already exists for another user");
   }
 
+  if (!userId || !name.trim()) throw new Error("Missing user or name");
   if (!projectId) {
     projectId = v4();
   }
@@ -141,45 +114,28 @@ export async function upload({
   // Upload the file to S3
   const projectData = JSON.stringify({ projectId, name, content });
   const compressedProjectData = zlib.gzipSync(projectData);
-  await uploadFileToS3(
-    projectId,
-    compressedProjectData,
-    "application/json",
-    "gzip"
-  );
-
-  console.log(`Project ${projectId} uploaded successfully to S3`);
-  // Decode the base64 image string
-  const base64Image = image.split(";base64,").pop(); // Extract the base64 part
-  const imageBuffer = Buffer.from(base64Image || "", "base64");
-  await uploadFileToS3(`${projectId}.png`, imageBuffer, "image/png");
-
-  console.log(`Project image ${projectId}.png uploaded successfully to S3`);
-  // Generate the preview HTML
-  const previewHtml = await generatePreviewHtml({
-    name,
-    projectId,
-    content,
-  });
-
-  console.log(`Generated preview HTML for project ${projectId}`);
-  // Upload the preview HTML to S3 with the key `${projectId}-share`
-  const compressedPreviewHtml = zlib.gzipSync(previewHtml);
-  await uploadFileToS3(`${projectId}.html`, compressedPreviewHtml, "text/html", "gzip");
-  console.log(`Preview HTML uploaded for project ${projectId}`);
+  let cover = existingProject?.image ?? null;
+  if (image) {
+    const data = Buffer.from(image.split(";base64,").pop() ?? "", "base64");
+    await uploadFileToS3(`${projectId}.png`, data, "image/png");
+    cover = `${process.env.APP_HOST}/${projectId}.png`;
+  }
+  const html = await generatePreviewHtml({ name, projectId, content, image: cover });
+  await uploadFileToS3(`${projectId}.html`, zlib.gzipSync(html), "text/html", "gzip");
+  await uploadFileToS3(projectId, compressedProjectData, "application/json", "gzip");
 
   if (existingProject) {
     await dbInstance
       .update(projects)
-      .set({ name, image, tags })
-      .where(eq(projects.projectId, projectId));
+      .set({ name, image: cover, tags })
+      .where(and(eq(projects.projectId, projectId), eq(projects.userId, userId)));
   } else {
     await dbInstance.insert(projects).values({
       userId: userId,
       email,
       name,
       projectId,
-      image,
+      image: cover,
       tags,
     });
   }
@@ -189,19 +145,20 @@ export async function upload({
 
 export async function updateProject(
   projectId: string,
-  updates: Partial<Project>,
+  userId: number,
+  updates: Partial<Pick<Project, "name">>,
   dbInstance: typeof defaultDb = defaultDb,
 ) {
   return await dbInstance
     .update(projects)
     .set(updates)
-    .where(eq(projects.projectId, projectId));
+    .where(and(eq(projects.projectId, projectId), eq(projects.userId, userId)));
 }
 
 export async function getProject(
   projectId: string,
   email: string,
-  dbInstance: typeof defaultDb = defaultDb
+  dbInstance: typeof defaultDb = defaultDb,
 ): Promise<ProjectDto> {
   const project = await dbInstance
     .select()
@@ -231,21 +188,3 @@ export async function getProject(
     url: `${process.env.APP_HOST}/${projectId}.html`,
   };
 }
-
-// export async function deleteProject(projectId: string, userId: string) {
-//   const project = await Project.findOne({
-//     where: { projectId, userId },
-//   });
-
-//   if (!project) {
-//     throw new Error(
-//       "Project not found or you do not have permission to delete it",
-//     );
-//   }
-
-//   await Project.destroy({
-//     where: { projectId, userId },
-//   });
-
-//   return { status: "success", message: "Project deleted successfully" };
-// }

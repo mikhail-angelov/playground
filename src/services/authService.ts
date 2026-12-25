@@ -8,7 +8,7 @@ import { signToken, verifyToken } from "./jwtUtils";
 export const APP_URL = process.env.APP_URL || "http://localhost:3000";
 export const AUTH_COOKIE = "auth_token";
 
-export async function login(email: string) {
+export async function login(email: string, returnTo?: string) {
   // Check if user exists, otherwise create
   let user = db.select().from(users).where(eq(users.email, email)).get();
   if (!user) {
@@ -21,17 +21,13 @@ export async function login(email: string) {
   }
 
   // Create a short-lived JWT token for magic link (e.g., 10 min)
-  const token = signToken(
-    { userId: user.id, email: user.email, type: "magic" },
-    "15m"
-  );
+  const token = signToken({ userId: user.id, email: user.email, type: "magic" }, "15m");
 
   // Compose magic link
-  const magicLink = `${APP_URL}/api/auth/callback?token=${token}`;
+  const magicLink = new URL("/api/auth/callback", APP_URL);
+  magicLink.searchParams.set("token", token);
+  if (returnTo) magicLink.searchParams.set("returnTo", returnTo);
 
-  // TODO: Send email with magic link (implement with your email provider)
-  // For now, just log it (for dev)
-  console.log(`Magic link for ${email}: ${magicLink}`);
   await sendMail({
     to: email,
     subject: "Your Authentication Link",
@@ -59,10 +55,7 @@ export async function auth(token: string): Promise<string> {
   }
 
   // Issue a new JWT for session (longer expiry, no "magic" type)
-  const sessionToken = signToken(
-    { userId: payload.userId, email: payload.email },
-    "30d"
-  );
+  const sessionToken = signToken({ userId: payload.userId, email: payload.email }, "30d");
 
   return sessionToken;
 }
@@ -73,12 +66,7 @@ export async function getAuthUser(token?: string) {
   }
   const payload = verifyToken(token);
 
-  if (
-    !payload ||
-    typeof payload !== "object" ||
-    !payload.userId ||
-    !payload.email
-  ) {
+  if (!payload || typeof payload !== "object" || !payload.userId || !payload.email) {
     throw new Error("invalid_token");
   }
 
@@ -108,8 +96,7 @@ export async function getUser() {
       email: user.email,
       hasAi,
     };
-  } catch (e) {
-    console.log("-------e-", e);
+  } catch {
     return { error: "cannot get user" };
   }
 }

@@ -1,57 +1,78 @@
-"use client";
-import React, { useState } from "react";
-import html2canvas from "html2canvas";
+import { use, useEffect, useState } from "react";
+import { toast } from "sonner";
+import { useAuth } from "@/components/providers/AuthProvider";
 import { useProjectStore } from "@/components/providers/ProjectStoreProvider";
 import { Button } from "@/components/ui/button";
-
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import { createDraft, saveDraft } from "@/lib/drafts";
 import PublishedUrlModal from "./PublishedUrlModal";
 
-const PublishButton = ({ projectId }: { projectId: string }) => {
-  const { setError } = useProjectStore((state) => state);
-  const [image, setImage] = useState<HTMLImageElement | null>(null);
+export default function PublishButton() {
+  const { draft, editable, saved, conflict } = useProjectStore((state) => state);
+  const user = use(useAuth().userPromise);
+  const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const localPath = "/draft/" + draft.projectId;
 
-  const handlePublish = async () => {
-    try {
-      const iframe = document.querySelector("iframe");
-      if (iframe && iframe.contentDocument) {
-        const iframeBody = iframe.contentDocument.body;
-
-        const canvas = await html2canvas(iframeBody, {
-          useCORS: true,
-          logging: true,
-          scale: 1,
-          backgroundColor: "#888",
-        });
-
-        const imageSrc = canvas.toDataURL("image/png");
-        const image = new Image();
-        image.src = imageSrc;
-
-        image.onload = () => setImage(image);
-      } else {
-        console.warn("Iframe element not found. Proceeding without an image.");
-      }
-    } catch (err) {
-      console.error("Error during publish:", err);
-      setError("An unexpected error occurred while publishing the project.");
+  useEffect(() => {
+    if (new URLSearchParams(location.search).get("share") === "1") {
+      setOpen(true);
+      history.replaceState(null, "", location.pathname);
     }
-  };
+  }, []);
 
+  function fork() {
+    const copy = {
+      ...createDraft(),
+      name: draft.name + " (copy)",
+      fileContents: draft.fileContents,
+    };
+    if (!saveDraft(copy)) return toast.error("Cannot save the copy. Check browser storage.");
+    location.assign("/draft/" + copy.projectId);
+  }
+
+  if (conflict || !editable)
+    return <Button onClick={fork}>{conflict ? "Save copy" : "Fork"}</Button>;
   return (
     <>
-      <Button variant="outline" onClick={handlePublish}>
-        Publish
+      <Button
+        className="bg-teal-200 text-slate-950 hover:bg-teal-100"
+        onClick={() => setOpen(true)}
+      >
+        {draft.publishedBy ? "Share" : "Publish"}
       </Button>
-
-      {!!image && (
-        <PublishedUrlModal
-          onClose={() => setImage(null)}
-          image={image}
-          projectId={projectId}
-        />
-      )}
+      <Dialog
+        open={open}
+        onOpenChange={(next) => {
+          if (!busy) setOpen(next);
+        }}
+      >
+        <DialogContent className="max-h-[90dvh] overflow-y-auto">
+          <DialogTitle>Share {draft.name}</DialogTitle>
+          <DialogDescription>
+            Publishing makes the result and all three source files public.
+          </DialogDescription>
+          {!user.id ? (
+            saved ? (
+              <>
+                <p>
+                  Sign in to publish. Open the email link in this browser to return to this draft.
+                </p>
+                <a
+                  className="rounded bg-teal-200 p-2 text-center font-medium text-slate-950"
+                  href={"/signup?returnTo=" + encodeURIComponent(localPath + "?share=1")}
+                >
+                  Sign in to publish
+                </a>
+              </>
+            ) : (
+              <p role="alert">This draft could not be saved. Download the source before leaving.</p>
+            )
+          ) : (
+            <PublishedUrlModal busy={busy} setBusy={setBusy} userId={user.id} />
+          )}
+        </DialogContent>
+      </Dialog>
     </>
   );
-};
-
-export default PublishButton;
+}

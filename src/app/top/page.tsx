@@ -1,5 +1,4 @@
-export const dynamic = "force-dynamic";
-
+import { getBestProjects } from "@/services/projectsService";
 import React from "react";
 import ProjectList from "./ProjectList";
 import Header from "@/components/Header";
@@ -8,36 +7,27 @@ import AuthButtons from "@/components/AuthButtons";
 import Footer from "@/components/Footer";
 import ProjectTabs from "@/components/ProjectTabs";
 
-const fetchTopProjects = async () => {
-  const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || "http://localhost:3000";
-  const res = await fetch(`${baseUrl}/api/project/best`, {
-    next: { revalidate: 6000 }, // ISR: cache for 60 seconds
-  });
-  if (!res.ok) return [];
-  const projects = await res.json();
-  return projects;
-};
+export const dynamic = "force-dynamic";
 
-const Top = async () => {
-  const topProjects = await fetchTopProjects();
-
+export default function Top() {
+  const topProjects = getBestProjects();
   return (
-    <div className="flex flex-col h-screen">
+    <div className="flex flex-col min-h-dvh">
       <Header
         right={
-          <div className="flex items-center space-x-4">
-            <LinkButton id="new-project" href="/project/new" aria-label="New project">New</LinkButton>
+          <div className="flex items-center gap-2">
+            <LinkButton id="new-project" href="/project/new" aria-label="New project">
+              New
+            </LinkButton>
             <AuthButtons />
           </div>
         }
-        center={<ProjectTabs active="top" />}
       />
-      <main aria-label="Trends" className="flex flex-col items-center flex-1 overflow-hidden">
-        <ProjectList projects={topProjects} label="Trending projects" />
+      <main aria-label="Projects" className="flex flex-col items-center flex-1 pt-4">
+        <ProjectTabs active="top" />
+        <ProjectList projects={topProjects} label="Latest projects" />
       </main>
       <Footer />
     </div>
   );
-};
-
-export default Top;
+}

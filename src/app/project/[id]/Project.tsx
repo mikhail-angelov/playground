@@ -1,122 +1,208 @@
 "use client";
-import React, { useState, useEffect } from "react";
-import { useProjectStore } from "@/components/providers/ProjectStoreProvider";
-import LinkButton from "@/components/LinkButton";
-import HomeButton from "@/components/HomeButton";
-import AuthButtons from "@/components/AuthButtons";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+
+import { use, useEffect, useRef, useState } from "react";
+import Link from "next/link";
+import { useAuth } from "@/components/providers/AuthProvider";
+import { ProjectStoreProvider, useProjectStore } from "@/components/providers/ProjectStoreProvider";
+import { createDraft, readDraft, saveDraft, type Draft, type Template } from "@/lib/drafts";
 import Main from "./Main";
-import Footer from "@/components/Footer";
-import Header from "@/components/Header";
-import { CheckIcon } from "lucide-react";
-import { ProjectDto } from "@/dto/project.dto";
+import PublishButton from "./PublishButton";
 
-const projectNameClass =
-  "flex items-center border border-gray-700 p-2 h-[36px] rounded-lg text-sm leading-none font-medium select-none";
+type Published = Pick<Draft, "projectId" | "fileContents" | "name" | "tags"> & { isMy: boolean };
 
-export default function Project({ project }: { project: ProjectDto }) {
-  const { setContent, setName, setTags } = useProjectStore((state) => state);
+export default function Project({
+  draftId,
+  published,
+  template,
+}: {
+  draftId?: string;
+  published?: Published;
+  template?: Template;
+}) {
+  const user = use(useAuth().userPromise);
+  const [initial, setInitial] = useState<{ draft: Draft; saved: boolean }>();
+  const [warning, setWarning] = useState("");
+  const [error, setError] = useState("");
+  const started = useRef(false);
+
   useEffect(() => {
-    const pathname = window.location.pathname;
-    if (pathname.endsWith("/new") && project?.projectId) {
-      setIsNew(true);
-      window.history.replaceState(
-        {},
-        "",
-        pathname.replace("/new", `/${project.projectId}`)
-      );
+    if (started.current) return;
+    started.current = true;
+    try {
+      if (draftId) {
+        const draft = readDraft(draftId);
+        if (!draft)
+          return setError(
+            "This draft lives in the browser where you created it. Open it there or ask for a published link.",
+          );
+        setInitial({ draft, saved: true });
+      } else if (published) {
+        let local: Draft | null = null;
+        if (published.isMy) {
+          try {
+            local = readDraft(published.projectId);
+          } catch {
+            setWarning("Could not read the draft. Showing the published version.");
+          }
+        }
+        const draft =
+          local && local.publishedBy === user.id && local.unpublished
+            ? local
+            : {
+                ...published,
+                publishedBy: published.isMy ? user.id : undefined,
+                unpublished: false,
+                updated: Date.now(),
+              };
+        if (local && draft !== local) draft.updated = local.updated;
+        setInitial({ draft, saved: !!local });
+      } else {
+        const draft = createDraft(template);
+        const saved = saveDraft(draft);
+        if (saved) history.replaceState(null, "", "/draft/" + draft.projectId);
+        setInitial({ draft, saved });
+      }
+    } catch {
+      setError("Could not read this draft. Check browser storage and try again.");
     }
-    setContent(project.fileContents);
-    setTags(project.projectId,project.tags);
-  }, []);
+  }, [template, draftId, published, user]);
 
-  const [isEditing, setIsEditing] = useState(false);
-  const [isNew, setIsNew] = useState(false);
-  const [newProjectName, setNewProjectName] = useState(project.name);
-  const handleSave = () => {
-    if (project.name === newProjectName || !project.isMy) {
-      return;
-    }
-    if (project.projectId && !isNew) {
-      setName(project?.projectId, newProjectName);
-    }
-    setNewProjectName(newProjectName);
-    setIsEditing(false);
-  };
-  console.log("---:", project );
+  if (error)
+    return (
+      <main className="mx-auto max-w-lg p-10">
+        <p role="alert">{error}</p>
+        <Link className="underline" href="/my">
+          My projects
+        </Link>
+      </main>
+    );
+  if (!initial) return <p className="p-6">Opening editor…</p>;
+  const editable = published
+    ? published.isMy
+    : !initial.draft.publishedBy || initial.draft.publishedBy === user.id;
+  return (
+    <ProjectStoreProvider {...initial} editable={editable}>
+      {warning && <p role="alert">{warning}</p>}
+      <Workspace fresh={!published && !draftId} />
+    </ProjectStoreProvider>
+  );
+}
+
+function Workspace({ fresh }: { fresh: boolean }) {
+  const { draft, editable, saved, conflict, rename } = useProjectStore((state) => state);
+  const [editing, setEditing] = useState(false);
+  const [name, setName] = useState(draft.name);
+  const failed = editable && (conflict || (draft.unpublished && !saved));
+
+  useEffect(() => {
+    if (!failed) return;
+    const warn = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = true;
+    };
+    const protectLinks = (event: MouseEvent) => {
+      if (
+        event.target instanceof Element &&
+        event.target.closest("a[href]") &&
+        !confirm("Your draft is not saved. Leave the editor and lose your changes?")
+      ) {
+        event.preventDefault();
+        event.stopPropagation();
+      }
+    };
+    document.addEventListener("click", protectLinks, true);
+    window.addEventListener("beforeunload", warn);
+    return () => {
+      window.removeEventListener("beforeunload", warn);
+      document.removeEventListener("click", protectLinks, true);
+    };
+  }, [failed]);
+
+  function download() {
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(
+      new Blob([JSON.stringify(draft.fileContents, null, 2)], { type: "application/json" }),
+    );
+    link.download = draft.name + ".json";
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+  }
 
   return (
-    <div className="flex flex-col h-screen">
-      <Header
-        left={
-          <div className="flex items-center space-x-4">
-            <HomeButton />
-            {isEditing ? (
-              <form
-                className="flex items-center space-x-2"
-                aria-label="Rename project"
-                onSubmit={(event) => {
-                  event.preventDefault();
-                  handleSave();
+    <div className="flex h-dvh flex-col overflow-hidden bg-[#10141d] text-slate-100">
+      <header className="flex min-h-14 items-center gap-2 border-b border-slate-700 px-3 sm:gap-4">
+        <Link href="/" className="text-lg font-bold tracking-tight text-teal-200">
+          JS2Go
+        </Link>
+        <div className="min-w-0 flex-1">
+          {editing ? (
+            <form
+              onSubmit={(event) => {
+                event.preventDefault();
+                if (name.trim() && name.trim() !== draft.name) rename(name.trim());
+                setEditing(false);
+              }}
+            >
+              <input
+                id="project-name"
+                autoFocus
+                aria-label="Project name"
+                className="w-full max-w-sm rounded border px-1"
+                value={name}
+                onChange={(event) => setName(event.target.value)}
+                onBlur={(event) => event.currentTarget.form?.requestSubmit()}
+                onKeyDown={(event) => {
+                  if (event.key === "Escape") setEditing(false);
                 }}
-              >
-                <label htmlFor="project-name" className="sr-only">Project name</label>
-                <Input
-                  id="project-name"
-                  name="projectName"
-                  type="text"
-                  value={newProjectName}
-                  onChange={(e) => setNewProjectName(e.target.value)}
-                  disabled={!project.isMy}
-                />
-                <Button type="submit" variant="ghost" aria-label="Save project name">
-                  <CheckIcon className="w-6 h-6" />
-                </Button>
-              </form>
-            ) : project.isMy ? (
-              <button
-                type="button"
-                aria-label={newProjectName ? `${newProjectName}, rename project` : "Rename project"}
-                className={projectNameClass}
-                onClick={() => setIsEditing(true)}
-              >
-                {newProjectName}
-              </button>
-            ) : (
-              <span className={projectNameClass}>{newProjectName}</span>
-            )}
+              />
+            </form>
+          ) : (
+            <button
+              disabled={!editable}
+              className="block max-w-full truncate text-sm font-medium hover:underline"
+              aria-label={editable ? draft.name + ", rename project" : draft.name}
+              onClick={() => {
+                setName(draft.name);
+                setEditing(true);
+              }}
+            >
+              {draft.name}
+            </button>
+          )}
+          <div className="truncate text-xs text-slate-400" role="status">
+            {!editable
+              ? "Read only"
+              : failed
+                ? "Not saved"
+                : !draft.unpublished
+                  ? "Published"
+                  : "Saved in this browser"}
           </div>
-        }
-        right={
-          <div className="flex space-x-4">
-            <LinkButton id="new-project" href="/project/new" aria-label="New project">New</LinkButton>
-            <AuthButtons />
-          </div>
-        }
-      />
-      {/* {error && (
-        <div className="p-4 bg-red-600 text-white text-center">
-          {error}
-          <Button
-            variant="destructive"
-            onClick={() => setError("")} // Clear the error in the store
-          >
-            Dismiss
-          </Button>
         </div>
-      )} */}
-      <Main project={project} />
-      <Footer
-      // left={<Label>{`File: ${selectedFile}`}</Label>}
-      // right={
-      //   <Label>
-      //     {`${`Last published`}: ${
-      //       lastPublish ? lastPublish : `Not published yet`
-      //     }`}
-      //   </Label>
-      // }
-      />
+        <Link className="text-sm" href="/my">
+          Projects
+        </Link>
+        <button
+          id="new-project"
+          aria-label="New project"
+          className="text-sm"
+          onClick={() => location.assign("/project/new")}
+        >
+          New
+        </button>
+        <PublishButton />
+      </header>
+      {failed && (
+        <div role="alert" className="bg-amber-950 p-2 text-sm">
+          {conflict
+            ? "Another tab saved a different version. Make a copy to keep your edits."
+            : "Storage unavailable."}{" "}
+          <button className="underline" onClick={download}>
+            Download source
+          </button>
+        </div>
+      )}
+      <Main fresh={fresh} />
     </div>
   );
 }

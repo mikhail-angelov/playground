@@ -1,3 +1,5 @@
+import Image from "next/image";
+import LocalDrafts from "@/components/LocalDrafts";
 import Link from "next/link";
 import Footer from "@/components/Footer";
 import Header from "@/components/Header";
@@ -23,7 +25,7 @@ export default async function Home() {
               href="/top"
               className="bg-green-600 hover:bg-green-700 text-white font-semibold px-5 py-2 rounded transition-colors"
             >
-              Top
+              Projects
             </Link>
           </div>
         }
@@ -31,14 +33,10 @@ export default async function Home() {
 
       <main className="flex-1 flex flex-col items-center justify-center px-4 py-12">
         <section className="max-w-xl w-full text-center">
-          <h2 className="text-3xl font-bold mb-4">
-            Create, Share, and Discover Frontend Projects
-          </h2>
+          <h2 className="text-3xl font-bold mb-4">Write code. See it run.</h2>
           <p className="text-lg mb-8 text-zinc-300">
-            JS2Go is your online playground for web development. Instantly
-            build, preview, and share HTML, CSS, and JavaScript projects.
-            Explore trending projects, get inspired, and join a creative coding
-            community.
+            Edit HTML, CSS and JavaScript side by side with a live preview. Try a click counter or
+            start from scratch.
           </p>
           <div className="flex flex-col sm:flex-row gap-4 justify-center mb-8">
             <Link
@@ -46,28 +44,35 @@ export default async function Home() {
               href="/project/new"
               className="bg-blue-600 hover:bg-blue-700 text-white font-semibold px-6 py-3 rounded transition-colors"
             >
-              Started New Project
+              Open editor
             </Link>
             <Link
-              href="/top"
-              className="bg-green-600 hover:bg-green-700 text-white font-semibold px-6 py-3 rounded transition-colors"
+              href="/project/new?template=blank"
+              className="rounded border border-slate-600 px-6 py-3 hover:bg-slate-800"
             >
-              Explore Top Projects
+              Blank project
             </Link>
           </div>
-          <div className="flex flex-col gap-2 items-center mt-6">
-            <span className="text-zinc-400 text-sm">
-              No account required to browse. Sign up to save your work and join
-              the community!
-            </span>
-          </div>
+          <p className="text-sm text-zinc-400">
+            Drafts are saved in this browser. Sign in to publish.
+          </p>
+          <LocalDrafts latest />
+          <nav
+            aria-label="Starter examples"
+            className="mt-6 flex flex-wrap justify-center gap-4 text-sm text-teal-200"
+          >
+            <Link href="/project/new">Click counter</Link>
+            <Link href="/project/new?template=canvas">Canvas sketch</Link>
+            <Link href="/project/new?template=card">CSS card</Link>
+          </nav>
+          <Link className="mt-4 inline-block underline" href="/my">
+            My projects
+          </Link>
         </section>
 
-        {/* Predefined Playgrounds Section */}
+        {/* Tools Section */}
         <section className="max-w-2xl w-full mt-16">
-          <h3 className="text-2xl font-bold mb-8 text-center">
-            Predefined Playgrounds
-          </h3>
+          <h3 className="text-2xl font-bold mb-8 text-center">Tools</h3>
           <div className="grid grid-cols-2 gap-4">
             {/* First Row */}
             <Link
@@ -94,7 +99,7 @@ export default async function Home() {
               className="bg-zinc-800 hover:bg-zinc-700 text-white font-semibold p-6 rounded-lg transition-colors flex flex-col items-center justify-center gap-3"
             >
               <div className="w-12 h-12 bg-purple-500 rounded-lg flex items-center justify-center">
-                <img src="/dayjs.png" alt="Day.js" className="w-8 h-8" />
+                <Image width={32} height={32} src="/dayjs.png" alt="Day.js" className="w-8 h-8" />
               </div>
               <span className="text-lg">Day.js</span>
             </Link>
@@ -103,7 +108,7 @@ export default async function Home() {
               className="bg-zinc-800 hover:bg-zinc-700 text-white font-semibold p-6 rounded-lg transition-colors flex flex-col items-center justify-center gap-3"
             >
               <div className="w-12 h-12 bg-red-500 rounded-lg flex items-center justify-center">
-                <img src="/lodash.png" alt="Lodash" className="w-8 h-8" />
+                <Image width={32} height={32} src="/lodash.png" alt="Lodash" className="w-8 h-8" />
               </div>
               <span className="text-lg">Lodash</span>
             </Link>

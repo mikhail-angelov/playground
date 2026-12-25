@@ -1,139 +1,230 @@
 "use client";
-import React, { useEffect, useState } from "react";
-import LeftPanel from "./LeftPanel";
-import EditorPanel from "./EditorPanel";
-import PreviewPanel from "./PreviewPanel";
-import {
-  ResizableHandle,
-  ResizablePanel,
-  ResizablePanelGroup,
-} from "@/components/ui/resizable";
+
+import { use, useCallback, useEffect, useState } from "react";
+import Link from "next/link";
+import { Play, Square, Sparkles } from "lucide-react";
+import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "@/components/ui/resizable";
+import { useAuth } from "@/components/providers/AuthProvider";
 import { useProjectStore } from "@/components/providers/ProjectStoreProvider";
+import { contentFiles, type Content } from "@/dto/project.dto";
 import AiPanel from "./AiPanel";
-import { Button } from "@/components/ui/button";
-import { ChevronLeft, ChevronRight, SparklesIcon } from "lucide-react";
-import { ProjectDto } from "@/dto/project.dto";
+import EditorPanel, { type Problem } from "./EditorPanel";
+import PreviewPanel from "./PreviewPanel";
 
-export enum UI_STATE {
-  PREVIEW = "preview",
-  AI = "ai",
-}
+export type Position = {
+  file: keyof Content;
+  line: number;
+  column: number;
+  endLine?: number;
+  endColumn?: number;
+};
 
-export default function Main({ project }: { project: ProjectDto }) {
-  const [isLeftPanelCollapsed, setIsLeftPanelCollapsed] = useState(false);
-  const [isPreviewCollapsed, setIsPreviewCollapsed] = useState(false);
-  const [leftPanelWidth, setLeftPanelWidth] = useState(100);
-  const [previewPanelWidth, setPreviewPanelWidth] = useState(100);
-  const [windowSize, setWindowSize] = useState({
-    width: 0,
-    height: 0,
-  });
-  const [uiState, setUIState] = useState(UI_STATE.PREVIEW);
-  const { selectedFile } = useProjectStore((state) => state);
-  const panelName = project.hasAi ? "preview and AI panel" : "preview panel";
+export default function Main({ fresh }: { fresh: boolean }) {
+  const { draft, editable } = useProjectStore((state) => state);
+  const user = use(useAuth().userPromise);
+  const files = draft.fileContents;
+  const [file, select] = useState<keyof Content>("index.html");
+  const [tab, setTab] = useState<"code" | "preview" | "ai">("code");
+  const [position, setPosition] = useState<Position>();
+  const [problems, setProblems] = useState<Problem[]>([]);
+  const [explanation, setExplanation] = useState<{ prompt: string }>();
+  const [auto, setAuto] = useState(fresh);
+  const [run, setRun] = useState({ files, number: fresh ? 1 : 0 });
+  const changed = run.files !== files;
+
+  const start = useCallback(() => {
+    setRun((last) => ({ files, number: last.number + 1 }));
+    setTab("preview");
+  }, [files]);
 
   useEffect(() => {
-    setWindowSize({
-      width: window.innerWidth,
-      height: window.innerHeight,
-    });
+    if (!auto || !changed) return;
+    const timeout = setTimeout(() => setRun((last) => ({ files, number: last.number + 1 })), 600);
+    return () => clearTimeout(timeout);
+  }, [files, changed, auto]);
 
-    const handleResize = () => {
-      setWindowSize({
-        width: window.innerWidth,
-        height: window.innerHeight,
-      });
-    };
+  useEffect(() => {
+    function shortcut(event: KeyboardEvent) {
+      if ((event.ctrlKey || event.metaKey) && event.key === "Enter" && tab !== "ai") {
+        event.preventDefault();
+        start();
+      }
+    }
+    window.addEventListener("keydown", shortcut, true);
+    return () => window.removeEventListener("keydown", shortcut, true);
+  }, [start, tab]);
 
-    window.addEventListener("resize", handleResize);
-    return () => window.removeEventListener("resize", handleResize);
-  }, []);
-
-  const editorPanelWidth = Math.round(
-    (windowSize.width * (100 - leftPanelWidth - previewPanelWidth)) / 100
-  );
+  function jump(target: Position) {
+    select(target.file);
+    setPosition({ ...target });
+    setTab("code");
+  }
 
   return (
-    <ResizablePanelGroup tagName="main" aria-label="Project workspace" direction="horizontal">
-      <ResizablePanel
-        onResize={(width) => setLeftPanelWidth(width)}
-        defaultSize={16}
-        maxSize={isLeftPanelCollapsed ? 3 : 100}
-        minSize={isLeftPanelCollapsed ? 3 : 16}
+    <main aria-label="Project workspace" className="flex min-h-0 flex-1 flex-col">
+      <nav
+        aria-label="Workspace views"
+        className="flex items-center gap-1 border-b border-slate-700 px-2 py-1 text-sm [&_button]:rounded-md [&_button]:px-2 [&_button]:py-2 [&_button[aria-pressed=true]]:bg-slate-700"
       >
-        <LeftPanel
-          isCollapsed={isLeftPanelCollapsed}
-          toggleCollapse={() => setIsLeftPanelCollapsed(!isLeftPanelCollapsed)}
-        />
-      </ResizablePanel>
-      <ResizableHandle aria-label="Resize files panel" />
-      <ResizablePanel>
-        <EditorPanel key={selectedFile} width={editorPanelWidth} />
-      </ResizablePanel>
-      <ResizableHandle aria-label="Resize source editor" />
-      <ResizablePanel
-        onResize={(width) => setPreviewPanelWidth(width)}
-        defaultSize={36}
-        maxSize={isPreviewCollapsed ? 3 : 100}
-        minSize={isPreviewCollapsed ? 3 : 30}
-      >
-        {isPreviewCollapsed ? (
-          <div className="bg-gray-900 border-l border-gray-700 flex flex-col">
-            <Button
-              type="button"
-              aria-expanded={false}
-              aria-label={`Expand ${panelName}`}
-              variant="ghost"
-              onClick={() => setIsPreviewCollapsed(false)}
-            >
-              <ChevronLeft className="w-6 h-6 text-white" />
-            </Button>
-          </div>
+        <button className="md:hidden" aria-pressed={tab === "code"} onClick={() => setTab("code")}>
+          Code
+        </button>
+        <button id="preview-tab" aria-pressed={tab === "preview"} onClick={() => setTab("preview")}>
+          Preview
+        </button>
+        {user.hasAi && editable ? (
+          <button id="ai-tab" aria-pressed={tab === "ai"} onClick={() => setTab("ai")}>
+            <Sparkles className="mr-1 inline size-4" />
+            AI
+          </button>
         ) : (
-          <div className="flex flex-col h-full">
-            {/* Preview and AI Tabs */}
-            <div className="flex items-center bg-gray-800 px-2 py-1">
-              <Button
-                type="button"
-                aria-expanded={true}
-                aria-label={`Collapse ${panelName}`}
-                onClick={() => setIsPreviewCollapsed(!isPreviewCollapsed)}
-                variant="ghost"
-              >
-                <ChevronRight className="w-6 h-6 text-white" />
-              </Button>
-              <Button
-                id="preview-tab"
-                type="button"
-                aria-pressed={uiState === UI_STATE.PREVIEW}
-                onClick={() => setUIState(UI_STATE.PREVIEW)}
-                variant={uiState === UI_STATE.PREVIEW ? "default" : "outline"}
-              >
-                Preview
-              </Button>
-
-              {project.hasAi && (
-                <Button
-                  id="ai-tab"
-                  type="button"
-                  aria-pressed={uiState === UI_STATE.AI}
-                  onClick={() => setUIState(UI_STATE.AI)}
-                  variant={uiState === UI_STATE.AI ? "default" : "outline"}
-                  className="ml-2"
-                >
-                  <SparklesIcon />
-                  AI
-                </Button>
-              )}
-            </div>
-            {uiState === UI_STATE.PREVIEW ? (
-              <PreviewPanel project={project} />
-            ) : (
-              <AiPanel />
-            )}
-          </div>
+          editable && (
+            <Link
+              className="px-1 text-slate-300"
+              href={user.id ? "/profile" : "/signup?returnTo=/draft/" + draft.projectId}
+              title="Connect AI"
+            >
+              AI setup
+            </Link>
+          )
         )}
-      </ResizablePanel>
-    </ResizablePanelGroup>
+        <span className="ml-auto hidden text-xs text-amber-200 sm:block">
+          {changed && !auto ? "Changes not run" : ""}
+        </span>
+        <label className="ml-auto flex items-center gap-1 sm:ml-2">
+          <input
+            type="checkbox"
+            className="accent-teal-300"
+            checked={auto}
+            onChange={(event) => {
+              setAuto(event.target.checked);
+              if (event.target.checked) start();
+            }}
+          />
+          Auto
+        </label>
+        <button
+          id="preview-run"
+          className="bg-teal-200 font-semibold text-slate-950"
+          aria-controls="application-preview"
+          title="Run (Ctrl/⌘ + Enter)"
+          onClick={start}
+        >
+          <Play className="mr-1 inline size-4" />
+          Run
+        </button>
+        <button
+          title="Stop"
+          aria-label="Stop"
+          disabled={!run.number}
+          className="disabled:opacity-40"
+          onClick={() => {
+            setAuto(false);
+            setRun({ files, number: 0 });
+          }}
+        >
+          <Square className="size-4" />
+        </button>
+      </nav>
+      {changed && !auto && (
+        <p role="status" className="px-3 py-1 text-xs text-amber-200 sm:hidden">
+          Changes not run
+        </p>
+      )}
+      <ResizablePanelGroup direction="horizontal" autoSaveId="workspace">
+        <ResizablePanel
+          defaultSize={53}
+          minSize={30}
+          className={tab === "code" ? "max-md:!flex-1" : "max-md:hidden"}
+        >
+          <div className="flex h-full flex-col">
+            <section
+              aria-label="Project files"
+              className="flex items-center gap-1 border-b border-slate-700 px-1 text-sm"
+            >
+              {contentFiles.map((key) => {
+                const count = problems.filter((problem) => problem.file === key).length;
+                return (
+                  <button
+                    key={key}
+                    aria-label={key}
+                    aria-describedby={count ? key + "-issues" : undefined}
+                    aria-pressed={key === file}
+                    aria-controls="source-editor"
+                    className="border-b-2 border-transparent px-2 py-2.5 text-slate-400 aria-pressed:border-teal-300 aria-pressed:text-white"
+                    onClick={() => {
+                      select(key);
+                      setPosition(undefined);
+                    }}
+                  >
+                    {key}{" "}
+                    {count > 0 && (
+                      <span id={key + "-issues"} className="text-amber-300">
+                        {count}
+                        <span className="sr-only"> problems</span>
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </section>
+            <EditorPanel file={file} position={position} onProblems={setProblems} />
+            <details className="max-h-[36%] shrink-0 overflow-y-auto border-t border-slate-700 text-sm">
+              <summary className="sticky top-0 cursor-pointer bg-slate-900 px-3 py-2">
+                Problems ({problems.length})
+              </summary>
+              {problems.map(({ message, error, ...target }, index) => (
+                <div key={index} className="flex items-center gap-1">
+                  <button
+                    className="min-w-0 flex-1 px-3 py-2 text-left hover:bg-slate-800"
+                    onClick={() => jump(target)}
+                  >
+                    <span className={error ? "text-rose-300" : "text-amber-200"}>
+                      {error ? "Error" : "Warning"} · {target.file}:{target.line}{" "}
+                    </span>
+                    {message}
+                  </button>
+                  {user.hasAi && editable && (
+                    <button
+                      className="px-2 py-1 text-teal-200"
+                      onClick={() => {
+                        setExplanation({
+                          prompt: `Explain this error in ${target.file} at line ${target.line} and suggest a fix: ${message}`,
+                        });
+                        setTab("ai");
+                      }}
+                    >
+                      Explain
+                    </button>
+                  )}
+                </div>
+              ))}
+            </details>
+          </div>
+        </ResizablePanel>
+        <ResizableHandle className="max-md:hidden" aria-label="Resize source editor" withHandle />
+        <ResizablePanel
+          defaultSize={47}
+          minSize={30}
+          className={tab === "code" ? "max-md:hidden" : "max-md:!flex-1"}
+        >
+          <div className={tab === "ai" ? "hidden" : "h-full"}>
+            <PreviewPanel
+              key={run.number}
+              files={run.files}
+              running={!!run.number}
+              stale={changed}
+              onJump={jump}
+              onStart={start}
+            />
+          </div>
+          {user.hasAi && editable && (
+            <div className={tab === "ai" ? "h-full" : "hidden"}>
+              <AiPanel explanation={explanation} onPreview={start} />
+            </div>
+          )}
+        </ResizablePanel>
+      </ResizablePanelGroup>
+    </main>
   );
 }

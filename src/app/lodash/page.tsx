@@ -1,12 +1,8 @@
 "use client";
 import React, { useState, useEffect, useRef } from "react";
-import Editor from "@monaco-editor/react";
+import LibraryEditor from "@/components/LibraryEditor";
 import { Button } from "@/components/ui/button";
-import {
-  ResizableHandle,
-  ResizablePanel,
-  ResizablePanelGroup,
-} from "@/components/ui/resizable";
+import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "@/components/ui/resizable";
 import HomeButton from "@/components/HomeButton";
 import AuthButtons from "@/components/AuthButtons";
 import { Label } from "@/components/ui/label";
@@ -16,15 +12,16 @@ import Link from "next/link";
 import Image from "next/image";
 import logo from "@/../public/lodash.png";
 
+const example =
+  "// You can use lodash here!\n\nconst result = _.times(3, index => index); \n\nconsole.log(result);";
+
 export default function Page() {
-  const [content, setContent] = useState<string>(
-    "// You can use lodash here!\n\nconst result = _.times(3).map((r,i)=>i); \n\nconsole.log(result);",
-  );
+  const [content, setContent] = useState(example);
   const [preview, setPreview] = useState<string>("");
   const [consoleOutput, setConsoleOutput] = useState<string[]>([]);
   const iframeRef = useRef<HTMLIFrameElement>(null);
 
-  const setIframeContent = (value?: string) => {
+  const setIframeContent = (value: string) => {
     setPreview(`    <html>
       <head>
         <script src="https://unpkg.com/lodash@4.17.21/lodash.min.js"></script>
@@ -44,44 +41,34 @@ export default function Page() {
         document.addEventListener('mouseup', (event) => {
           window.parent.postMessage({ type: 'mouseup', event: { clientX: event.clientX, clientY: event.clientY } }, '*');
         });
-        ${value || content}
+        ${value}
       })();
     </script>      </body>
   </html>`);
   };
   const handleConsoleMessage = (event: MessageEvent) => {
-    if (event.data.type === "console") {
-      setConsoleOutput((prevOutput) => [...prevOutput, event.data.message]);
+    if (
+      event.source === iframeRef.current?.contentWindow &&
+      event.data?.type === "console" &&
+      typeof event.data.message === "string"
+    ) {
+      setConsoleOutput((prevOutput) => [...prevOutput.slice(-199), event.data.message]);
     }
   };
   const onChange = (value?: string) => {
     setConsoleOutput([]);
     setContent(value || "");
-    setIframeContent(value);
+    setIframeContent(value ?? "");
   };
 
   useEffect(() => {
-    setIframeContent();
+    setIframeContent(example);
     window.addEventListener("message", handleConsoleMessage);
 
     return () => {
       window.removeEventListener("message", handleConsoleMessage);
     };
   }, []);
-
-  function handleEditorMount(editor: any, monaco: any) {
-    fetch("/types/lodash.d.ts")
-      .then((response) => response.text())
-      .then((lodashTypes) => {
-        monaco.languages.typescript.typescriptDefaults.addExtraLib(
-          lodashTypes,
-          "file:///node_modules/@types/lodash/index.d.ts",
-        );
-      })
-      .catch((e) => {
-        console.error(e);
-      });
-  }
 
   return (
     <div className="flex flex-col h-screen">
@@ -90,9 +77,7 @@ export default function Page() {
           <div className="flex items-center space-x-4">
             <HomeButton />
 
-            <Label className="border border-gray-700 p-2 h-[36px] rounded-lg">
-              Lodash
-            </Label>
+            <Label className="border border-gray-700 p-2 h-[36px] rounded-lg">Lodash</Label>
           </div>
         }
         right={
@@ -106,10 +91,7 @@ export default function Page() {
           <div className="flex justify-between items-center bg-gray-800 px-2 py-1">
             <div className="flex items-center gap-4">
               <Image src={logo} alt="logo" className="max-w-6 h-auto ml-2" />
-              <Button
-                onClick={() => setIframeContent(content)}
-                variant="outline"
-              >
+              <Button onClick={() => setIframeContent(content)} variant="outline">
                 Run ▶
               </Button>
             </div>
@@ -117,17 +99,11 @@ export default function Page() {
               Lodash documentation
             </Link>
           </div>
-          <Editor
-            height="100%"
-            defaultLanguage="typescript"
-            value={content}
-            onChange={onChange}
-            theme="vs-dark"
-            onMount={handleEditorMount}
-          />
+          <LibraryEditor library="lodash" value={content} onChange={onChange} />
           <iframe
             id="iframe"
             ref={iframeRef}
+            sandbox="allow-scripts"
             srcDoc={preview}
             title="Preview"
             className="w-0 h-0"

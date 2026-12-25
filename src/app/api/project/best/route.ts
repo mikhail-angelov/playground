@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
-import { getTopProjects } from "@/services/projectService";
+import { getBestProjects } from "@/services/projectsService";
 
-export async function GET() {
-  const projects = await getTopProjects(9);
-  return NextResponse.json(projects);
+export const dynamic = "force-dynamic";
+
+export function GET() {
+  return NextResponse.json(getBestProjects());
 }

@@ -1,50 +1,28 @@
-import React from "react";
-import { notFound } from "next/navigation";
-import ViewProject from "./ViewProject";
-import Footer from "@/components/Footer";
-import Header from "@/components/Header";
-import { Button } from "@/components/ui/button";
 import Link from "next/link";
+import { notFound } from "next/navigation";
 import { getProject } from "@/lib/actions/project";
 import { composePreview } from "@/lib/actions/preview";
 
-type Params = Promise<{ id: string }>;
-
-export default async function Page({ params }: { params: Params }) {
+export default async function Page({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const [project, error] = await getProject(id);
-  if (error || !project) {
-    notFound();
-  }
-  const preview = composePreview(project.fileContents, project.projectId);
-  const name = project.name;
-
+  const project = await getProject(id);
+  if (!project) notFound();
   return (
-    <div className="flex flex-col h-screen">
-      {/* Open Graph Meta Tags */}
-      <title>{name || "Project Viewer"}</title>
-      <meta property="og:title" content={name || "Project Viewer"} />
-      <meta property="og:description" content="Check out this project" />
-      <meta
-        property="og:image"
-        content={
-          "https://www.drawingforall.net/wp-content/uploads/2018/02/5-How-to-draw-a-pen.jpg"
-        }
+    <div className="flex h-dvh flex-col">
+      <title>{project.name}</title>
+      <header className="flex items-center gap-4 px-4 py-2">
+        <Link href="/" className="font-bold">
+          JS2Go
+        </Link>
+        <h1 className="flex-1 truncate">{project.name}</h1>
+        <Link href={"/project/" + id}>{project.isMy ? "Edit" : "View code & fork"}</Link>
+      </header>
+      <iframe
+        title="Project Preview"
+        className="w-full flex-1 bg-white"
+        sandbox="allow-scripts"
+        srcDoc={composePreview(project.fileContents).html}
       />
-      <meta property="og:url" content={`/view/${project?.projectId}`} />
-      <meta property="og:type" content="website" />
-      <meta name="twitter:card" content="summary_large_image" />
-
-      <Header
-        center={<h1 className="text-lg">{name}</h1>}
-        right={
-          <Link href={`/project/${project?.projectId}`} passHref>
-            <Button variant="outline">Edit</Button>
-          </Link>
-        }
-      />
-      <ViewProject preview={preview} />
-      <Footer />
     </div>
   );
 }

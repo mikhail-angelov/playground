@@ -9,6 +9,7 @@
     "target": "es2019",
     "isolatedModules": false,
     "noEmit": false,
+    "incremental": false,
     "moduleResolution": "node"
   },
   "include": [

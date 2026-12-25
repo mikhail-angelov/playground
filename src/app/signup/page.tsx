@@ -13,8 +13,11 @@ export default function SignUpPage() {
   const [email, setEmail] = useState("");
 
   const [state, action, isLoading] = useActionState(
-    async (state: any, formData: FormData) => {
-      const result = await login(formData.get("email") as string);
+    async (_previous: { ok?: boolean; error?: string } | undefined, formData: FormData) => {
+      const result = await login(
+        formData.get("email") as string,
+        new URLSearchParams(location.search).get("returnTo") ?? undefined,
+      );
       if (result?.ok) {
         toast.success("Check your email for the login link!");
       }
@@ -45,10 +48,10 @@ export default function SignUpPage() {
       </header>
       <main className="flex-1 flex flex-col items-center justify-center px-4 py-12 w-full">
         <section className="max-w-md w-full text-center bg-[#23272a] rounded-lg shadow-lg p-8">
-          <h2 className="text-2xl font-bold mb-2">Sign up for JS2Go</h2>
+          <h2 className="text-2xl font-bold mb-2">Sign in to JS2Go</h2>
           <p className="mb-6 text-zinc-300">
-            Enter your email address to create your account. We&apos;ll send you
-            a magic link to sign in securely.
+            Open the email link in this browser to return to your work. New here? We’ll create your
+            account.
           </p>
 
           <form className="flex flex-col gap-4" action={action}>

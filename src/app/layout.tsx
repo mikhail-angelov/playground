@@ -4,7 +4,6 @@ import { YandexMetricaProvider } from "next-yandex-metrica";
 import "./globals.css";
 import { Toaster } from "@/components/ui/sonner";
 import { AuthProvider } from "@/components/providers/AuthProvider";
-import { ProjectStoreProvider } from "@/components/providers/ProjectStoreProvider";
 import { getUser } from "@/services/authService";
 
 const geistSans = Geist({
@@ -37,8 +36,7 @@ export const metadata: Metadata = {
   ],
   openGraph: {
     title: "JS2Go",
-    description:
-      "Create, share, and discover frontend projects instantly with JS2Go.",
+    description: "Create, share, and discover frontend projects instantly with JS2Go.",
     url: appUrl,
     siteName: "JS2Go",
     images: [
@@ -55,8 +53,7 @@ export const metadata: Metadata = {
   twitter: {
     card: "summary_large_image",
     title: "JS2Go",
-    description:
-      "Create, share, and discover frontend projects instantly with JS2Go.",
+    description: "Create, share, and discover frontend projects instantly with JS2Go.",
     site: "@js2go",
     images: [`${appUrl}/og-image.png`],
   },
@@ -72,9 +69,7 @@ export default function RootLayout({
   const yandexMetricaId = process.env.YANDEX_METRICA_ID ? Number(process.env.YANDEX_METRICA_ID) : 0;
   return (
     <html lang="en">
-      <body
-        className={`${geistSans.variable} ${geistMono.variable} antialiased dark`}
-      >
+      <body className={`${geistSans.variable} ${geistMono.variable} antialiased dark`}>
         <YandexMetricaProvider
           tagID={yandexMetricaId}
           initParameters={{
@@ -84,9 +79,7 @@ export default function RootLayout({
           }}
           router="app"
         >
-          <AuthProvider userPromise={userPromise}>
-            <ProjectStoreProvider>{children}</ProjectStoreProvider>
-          </AuthProvider>
+          <AuthProvider userPromise={userPromise}>{children}</AuthProvider>
         </YandexMetricaProvider>
         <Toaster />
       </body>

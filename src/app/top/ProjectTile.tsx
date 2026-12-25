@@ -1,4 +1,4 @@
-import { TopProject } from "@/services/projectsService";
+import type { TopProject } from "@/services/projectsService";
 import Link from "next/link";
 import React from "react";
 import Image from "next/image";
@@ -18,7 +18,7 @@ const ProjectTile: React.FC<ProjectTileProps> = ({ project }) => {
           id={`project-${project.id}`}
           aria-labelledby={hasName ? nameId : undefined}
           aria-label={hasName ? undefined : `Project ${project.id}`}
-          href={`project/${project?.projectId}`}
+          href={`/project/${project?.projectId}`}
           className="w-full h-full flex items-center justify-center relative"
         >
           {project?.image ? (
@@ -27,12 +27,12 @@ const ProjectTile: React.FC<ProjectTileProps> = ({ project }) => {
               alt=""
               fill
               className="object-contain w-full h-full cursor-pointer"
-              unoptimized={project.image.startsWith('data:')}
+              unoptimized
               sizes="100vw"
               priority={false}
             />
           ) : (
-            <span className="text-gray-200">No Image</span>
+            <span className="text-gray-200">{project.name || "Untitled project"}</span>
           )}
         </Link>
       </div>

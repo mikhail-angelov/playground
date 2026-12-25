@@ -4,7 +4,10 @@ import React from "react";
 
 export default function ProjectTabs({ active }: { active: string }) {
   return (
-    <nav aria-label="Project collections" className="flex space-x-2 p-1 px-2 bg-gray-800 rounded-md">
+    <nav
+      aria-label="Project collections"
+      className="flex space-x-2 p-1 px-2 bg-gray-800 rounded-md"
+    >
       <Link
         href="/top"
         aria-current={active === "top" ? "page" : undefined}
@@ -13,7 +16,7 @@ export default function ProjectTabs({ active }: { active: string }) {
         })}
         key={0}
       >
-        Trends
+        Projects
       </Link>
       <Link
         href="/my"

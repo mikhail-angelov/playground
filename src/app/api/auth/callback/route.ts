@@ -12,8 +12,9 @@ export async function GET(req: NextRequest) {
   try {
     const sessionToken = await auth(token);
 
-    // Set cookie and redirect to home
-    const res = NextResponse.redirect(`${APP_URL}/`);
+    const path = searchParams.get("returnTo") ?? "";
+    const target = /^\/draft\/[\w-]+(\?share=1)?$/.test(path) ? path : "/";
+    const res = NextResponse.redirect(new URL(target, APP_URL));
     res.cookies.set(AUTH_COOKIE, sessionToken, {
       httpOnly: true,
       secure: process.env.NODE_ENV === "production",
@@ -23,7 +24,7 @@ export async function GET(req: NextRequest) {
     });
 
     return res;
-  } catch (e) {
+  } catch {
     return NextResponse.redirect(`${APP_URL}/?error=invalid_token`);
   }
 }
