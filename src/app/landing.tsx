@@ -24,7 +24,7 @@ export default async function LandingPage() {
           <Brand />
           <nav
             aria-label="Main"
-            className="flex items-center gap-4 text-sm text-[#cac9d9] sm:gap-8 [&_a:hover]:text-white"
+            className="flex items-center gap-2 text-xs text-[#cac9d9] min-[380px]:gap-4 min-[380px]:text-sm sm:gap-8 [&_a:hover]:text-white"
           >
             <Link prefetch={false} href="/top">
               Gallery

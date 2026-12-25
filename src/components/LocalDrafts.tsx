@@ -2,7 +2,9 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { listDrafts, type Draft } from "@/lib/drafts";
+import { Trash2 } from "lucide-react";
+import { toast } from "sonner";
+import { listDrafts, removeDraft, type Draft } from "@/lib/drafts";
 
 export default function LocalDrafts({ latest = false }: { latest?: boolean }) {
   const [drafts, setDrafts] = useState<Draft[]>([]);
@@ -23,6 +25,17 @@ export default function LocalDrafts({ latest = false }: { latest?: boolean }) {
       window.removeEventListener("pageshow", refresh);
     };
   }, []);
+
+  function discard(draft: Draft) {
+    if (!confirm(`Delete “${draft.name}” from this browser? This cannot be undone.`)) return;
+    try {
+      if (!removeDraft(draft)) toast.error("This draft changed in another tab. Review it before deleting.");
+      setDrafts(listDrafts());
+    } catch {
+      toast.error("Could not delete the draft. Check browser storage.");
+    }
+  }
+
   if (error) return <p role="alert">Browser storage unavailable. Download your work before leaving.</p>;
   if (latest)
     return drafts[0] ? (
@@ -47,17 +60,28 @@ export default function LocalDrafts({ latest = false }: { latest?: boolean }) {
       )}
       <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {drafts.map((draft) => (
-          <li key={draft.projectId} className="min-w-0">
+          <li key={draft.projectId} className="relative min-w-0">
             <Link
               prefetch={false}
               href={"/draft/" + draft.projectId}
-              className="block rounded-lg border border-white/10 bg-[#1a1b25] p-4 hover:border-[#c0adff]"
+              className="block rounded-lg border border-white/10 bg-[#1a1b25] p-4 pr-12 hover:border-[#c0adff]"
             >
               <h3 className="truncate font-medium">{draft.name}</h3>
               <p className="text-sm text-slate-400">
                 {draft.unpublished ? "Draft" : "Published"} · {new Date(draft.updated).toLocaleString()}
               </p>
             </Link>
+            {!draft.publishedBy && draft.unpublished && (
+              <button
+                type="button"
+                aria-label={`Delete draft ${draft.name}`}
+                title="Delete draft from this browser"
+                className="absolute right-1 top-1 rounded-lg p-3 text-slate-400 hover:bg-white/10 hover:text-rose-300"
+                onClick={() => discard(draft)}
+              >
+                <Trash2 size={16} />
+              </button>
+            )}
           </li>
         ))}
       </ul>

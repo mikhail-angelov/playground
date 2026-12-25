@@ -17,7 +17,7 @@ export default function PublishedUrlModal({
   busy: boolean;
   setBusy: (busy: boolean) => void;
 }) {
-  const { draft, published } = useProjectStore((state) => state);
+  const { draft, published, saveForSignIn } = useProjectStore((state) => state);
   const [telegram, setTelegram] = useState(draft.tags.includes("telegram"));
   const [cover, setCover] = useState<HTMLImageElement>();
   const [start, setStart] = useState<Point>();
@@ -199,6 +199,9 @@ export default function PublishedUrlModal({
       {signIn && (
         <a
           className="underline"
+          onClick={(event) => {
+            if (!saveForSignIn()) event.preventDefault();
+          }}
           href={"/signup?returnTo=" + encodeURIComponent("/draft/" + draft.projectId + "?share=1")}
         >
           Sign in again

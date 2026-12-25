@@ -1,21 +1,10 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import Analytics from "@/components/Analytics";
 import { Toaster } from "@/components/ui/sonner";
 import { AuthProvider } from "@/components/providers/AuthProvider";
 import { getUser } from "@/services/authService";
 import { site } from "@/lib/seo";
-
-const geistSans = Geist({
-  variable: "--font-geist-sans",
-  subsets: ["latin"],
-});
-
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
-});
 
 export const metadata: Metadata = {
   metadataBase: new URL(site),
@@ -29,9 +18,11 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   const counter = Number(process.env.YANDEX_METRICA_ID);
+  const assets = process.env.NEXT_PUBLIC_ASSET_PREFIX;
   return (
     <html lang="en">
-      <body className={`${geistSans.variable} ${geistMono.variable} antialiased dark`}>
+      <head>{assets && <link rel="preconnect" href={assets} />}</head>
+      <body className="antialiased dark">
         {Number.isSafeInteger(counter) && counter > 0 && <Analytics id={counter} />}
         <AuthProvider userPromise={getUser()}>{children}</AuthProvider>
         <Toaster />

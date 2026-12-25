@@ -1,11 +1,11 @@
 import { createStore } from "zustand/vanilla";
-import type { Content } from "@/dto/project.dto";
+import { contentFiles, type Content } from "@/dto/project.dto";
 import { readDraft, saveDraft, type Draft } from "@/lib/drafts";
 
 export type ProjectStore = {
   draft: Draft;
-  saved: boolean;
-  conflict: boolean;
+  saveStatus: "idle" | "saved" | "failed" | "conflict";
+  saveForSignIn: () => boolean;
   editable: boolean;
   setContent: (files: Partial<Content>) => void;
   rename: (name: string) => void;
@@ -26,25 +26,29 @@ export function createProjectStore(draft: Draft, editable: boolean, saved: boole
         };
         try {
           if (readDraft(next.projectId)?.updated !== version) {
-            return { draft: next, saved: false, conflict: true };
+            return { draft: next, saveStatus: "conflict" };
           }
           if (saveDraft(next)) {
             version = next.updated;
-            return { draft: next, saved: true, conflict: false };
+            return { draft: next, saveStatus: "saved" };
           }
         } catch {
           // Keep the text available for export even if the browser blocks storage.
         }
-        return { draft: next, saved: false };
+        return { draft: next, saveStatus: "failed" };
       });
     }
     return {
       draft,
       editable,
-      saved,
-      conflict: false,
+      saveStatus: saved ? "saved" : "idle",
+      saveForSignIn: () => {
+        if (get().saveStatus === "idle") update({ unpublished: get().draft.unpublished });
+        return get().saveStatus === "saved";
+      },
       setContent: (files) => {
         const current = get().draft.fileContents;
+        if (contentFiles.every((file) => files[file] === undefined || files[file] === current[file])) return;
         update({ fileContents: { ...current, ...files } });
       },
       rename: (name) => update({ name }),

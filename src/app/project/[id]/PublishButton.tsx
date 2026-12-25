@@ -9,7 +9,7 @@ import { createDraft, saveDraft } from "@/lib/drafts";
 import PublishedUrlModal from "./PublishedUrlModal";
 
 export default function PublishButton() {
-  const { draft, editable, saved, conflict } = useProjectStore((state) => state);
+  const { draft, editable, saveStatus, saveForSignIn } = useProjectStore((state) => state);
   const user = use(useAuth().userPromise);
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -33,6 +33,7 @@ export default function PublishButton() {
     location.assign("/draft/" + copy.projectId);
   }
 
+  const conflict = saveStatus === "conflict";
   if (conflict || !editable) return <Button onClick={fork}>{conflict ? "Save copy" : "Fork"}</Button>;
   return (
     <>
@@ -51,11 +52,14 @@ export default function PublishButton() {
             Publishing makes the result and all three source files public.
           </DialogDescription>
           {!user.id ? (
-            saved ? (
+            saveStatus !== "failed" ? (
               <>
                 <p>Sign in to publish. Open the email link in this browser to return to this draft.</p>
                 <a
                   className="rounded bg-teal-200 p-2 text-center font-medium text-slate-950"
+                  onClick={(event) => {
+                    if (!saveForSignIn()) event.preventDefault();
+                  }}
                   href={"/signup?returnTo=" + encodeURIComponent(localPath + "?share=1")}
                 >
                   Sign in to publish

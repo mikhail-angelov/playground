@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import { getProject } from "@/lib/actions/project";
+import { isTemplate } from "@/lib/drafts";
 import Project from "./Project";
 
 export default async function Page({
@@ -12,8 +13,7 @@ export default async function Page({
   const { id } = await params;
   if (id === "new") {
     const { template } = await searchParams;
-    const example =
-      template === "blank" || template === "canvas" || template === "card" ? template : "counter";
+    const example = isTemplate(template) ? template : "counter";
     return <Project key={example} template={example} />;
   }
   const project = await getProject(id);

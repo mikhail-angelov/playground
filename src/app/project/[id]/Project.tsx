@@ -7,7 +7,7 @@ import { Download, Plus } from "lucide-react";
 import Brand from "@/components/Brand";
 import { useAuth } from "@/components/providers/AuthProvider";
 import { ProjectStoreProvider, useProjectStore } from "@/components/providers/ProjectStoreProvider";
-import { createDraft, readDraft, saveDraft, type Draft, type Template } from "@/lib/drafts";
+import { createDraft, readDraft, type Draft, type Template } from "@/lib/drafts";
 import Main from "./Main";
 import PublishButton from "./PublishButton";
 
@@ -61,10 +61,7 @@ export default function Project({
         if (local && draft !== local) draft.updated = local.updated;
         setInitial({ draft, saved: !!local });
       } else {
-        const draft = createDraft(template);
-        const saved = saveDraft(draft);
-        if (saved) history.replaceState(null, "", "/draft/" + draft.projectId);
-        setInitial({ draft, saved });
+        setInitial({ draft: createDraft(template), saved: false });
       }
     } catch {
       setError("Could not read this draft. Check browser storage and try again.");
@@ -93,10 +90,15 @@ export default function Project({
 }
 
 function Workspace({ fresh }: { fresh: boolean }) {
-  const { draft, editable, saved, conflict, rename } = useProjectStore((state) => state);
+  const { draft, editable, saveStatus, rename } = useProjectStore((state) => state);
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState(draft.name);
-  const failed = editable && (conflict || (draft.unpublished && !saved));
+  const conflict = saveStatus === "conflict";
+  const failed = conflict || saveStatus === "failed";
+
+  useEffect(() => {
+    if (fresh && saveStatus === "saved") history.replaceState(null, "", "/draft/" + draft.projectId);
+  }, [fresh, saveStatus, draft.projectId]);
 
   useEffect(() => {
     if (!failed) return;
@@ -183,7 +185,9 @@ function Workspace({ fresh }: { fresh: boolean }) {
                 ? "Not saved"
                 : !draft.unpublished
                   ? "Published"
-                  : "Saved in this browser"}
+                  : saveStatus === "idle"
+                    ? "Autosaves on first edit"
+                    : "Saved in this browser"}
           </div>
         </div>
         <button

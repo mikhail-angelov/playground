@@ -2,7 +2,6 @@
 
 import { goal } from "@/lib/analytics";
 import { use, useCallback, useEffect, useRef, useState } from "react";
-import Link from "next/link";
 import {
   ChevronUp,
   Columns2,
@@ -39,7 +38,7 @@ export type Position = {
 };
 
 export default function Main({ fresh }: { fresh: boolean }) {
-  const { draft, editable } = useProjectStore((state) => state);
+  const { draft, editable, saveForSignIn } = useProjectStore((state) => state);
   const user = use(useAuth().userPromise);
   const files = draft.fileContents;
   const [file, select] = useState<keyof Content>("index.html");
@@ -137,13 +136,16 @@ export default function Main({ fresh }: { fresh: boolean }) {
           </button>
         ) : (
           editable && (
-            <Link
+            <a
               className="px-1 text-slate-300"
               href={user.id ? "/profile" : "/signup?returnTo=/draft/" + draft.projectId}
+              onClick={(event) => {
+                if (!user.id && !saveForSignIn()) event.preventDefault();
+              }}
               title="Connect AI"
             >
               AI setup
-            </Link>
+            </a>
           )
         )}
         <span className="ml-auto hidden text-xs text-amber-200 sm:block">

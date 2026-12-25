@@ -1,3 +1,4 @@
+import { showcase } from "@/lib/showcase";
 import { v4 } from "uuid";
 import { contentFiles, type Content } from "@/dto/project.dto";
 
@@ -14,6 +15,7 @@ export interface Draft {
 const prefix = "js2go:draft:";
 
 const examples = {
+  ...showcase,
   counter: {
     name: "Click counter",
     fileContents: {
@@ -110,6 +112,10 @@ small { letter-spacing: .15em; }`,
 
 export type Template = keyof typeof examples;
 
+export function isTemplate(value: unknown): value is Template {
+  return typeof value === "string" && Object.hasOwn(examples, value);
+}
+
 export function createDraft(template: Template = "counter"): Draft {
   return {
     ...examples[template],
@@ -142,6 +148,12 @@ export function saveDraft(draft: Draft) {
   } catch {
     return false;
   }
+}
+
+export function removeDraft(draft: Draft) {
+  if (readDraft(draft.projectId)?.updated !== draft.updated) return false;
+  localStorage.removeItem(prefix + draft.projectId);
+  return true;
 }
 
 export function listDrafts() {

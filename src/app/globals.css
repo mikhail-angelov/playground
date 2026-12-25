@@ -239,3 +239,12 @@
     scrollbar-width: thin; /* Thin scrollbar */
     scrollbar-color: rgba(255, 255, 255, 0.2) transparent; /* Thumb and track colors */
 }
+
+@media (prefers-reduced-motion: no-preference) {
+    .example-preview {
+        animation: reveal-example 320ms ease-out;
+    }
+    @keyframes reveal-example {
+        from { opacity: 0; transform: translateX(12px); }
+    }
+}
