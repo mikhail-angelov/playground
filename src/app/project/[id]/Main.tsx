@@ -1,5 +1,6 @@
 "use client";
 
+import { useSignIn } from "./useSignIn";
 import { goal } from "@/lib/analytics";
 import { use, useCallback, useEffect, useRef, useState } from "react";
 import {
@@ -38,9 +39,11 @@ export type Position = {
 };
 
 export default function Main({ fresh }: { fresh: boolean }) {
-  const { draft, editable, saveForSignIn } = useProjectStore((state) => state);
+  const projectId = useProjectStore((state) => state.draft.projectId);
+  const editable = useProjectStore((state) => state.editable);
+  const signInClick = useSignIn();
   const user = use(useAuth().userPromise);
-  const files = draft.fileContents;
+  const files = useProjectStore((state) => state.draft.fileContents);
   const [file, select] = useState<keyof Content>("index.html");
   const [tab, setTab] = useState<"code" | "preview" | "ai">("code");
   const [layout, setLayout] = useState<"code" | "split" | "output">("split");
@@ -138,10 +141,8 @@ export default function Main({ fresh }: { fresh: boolean }) {
           editable && (
             <a
               className="px-1 text-slate-300"
-              href={user.id ? "/profile" : "/signup?returnTo=/draft/" + draft.projectId}
-              onClick={(event) => {
-                if (!user.id && !saveForSignIn()) event.preventDefault();
-              }}
+              href={user.id ? "/profile" : "/signup?returnTo=/draft/" + projectId}
+              onClick={user.id ? undefined : signInClick}
               title="Connect AI"
             >
               AI setup

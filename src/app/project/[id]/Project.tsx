@@ -4,6 +4,7 @@ import { goal } from "@/lib/analytics";
 import { use, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Download, Plus } from "lucide-react";
+import { useUnsavedChanges } from "@/components/useUnsavedChanges";
 import Brand from "@/components/Brand";
 import { useAuth } from "@/components/providers/AuthProvider";
 import { ProjectStoreProvider, useProjectStore } from "@/components/providers/ProjectStoreProvider";
@@ -11,7 +12,9 @@ import { createDraft, readDraft, type Draft, type Template } from "@/lib/drafts"
 import Main from "./Main";
 import PublishButton from "./PublishButton";
 
-type Published = Pick<Draft, "projectId" | "fileContents" | "name" | "tags"> & { isMy: boolean };
+type Published = Pick<Draft, "projectId" | "fileContents" | "name" | "tags" | "publishedRevision"> & {
+  isMy: boolean;
+};
 
 export default function Project({
   draftId,
@@ -49,17 +52,27 @@ export default function Project({
             setWarning("Could not read the draft. Showing the published version.");
           }
         }
+        const url = new URL(location.href);
+        const copiedVersion = url.searchParams.get("published");
+        if (copiedVersion !== null) {
+          url.searchParams.delete("published");
+          history.replaceState(history.state, "", url);
+          if (local && copiedVersion !== String(local.updated)) {
+            setWarning("Another tab saved recent edits. Open the latest publication again to copy those edits first.");
+          }
+        }
+        const ownDraft = local?.publishedBy && local.publishedBy !== user.id ? null : local;
         const draft =
-          local && local.publishedBy === user.id && local.unpublished
-            ? local
+          ownDraft?.unpublished && copiedVersion !== String(ownDraft.updated)
+            ? { ...ownDraft, publicationConflict: ownDraft.publishedRevision !== published.publishedRevision }
             : {
                 ...published,
                 publishedBy: published.isMy ? user.id : undefined,
                 unpublished: false,
                 updated: Date.now(),
               };
-        if (local && draft !== local) draft.updated = local.updated;
-        setInitial({ draft, saved: !!local });
+        if (ownDraft) draft.updated = ownDraft.updated;
+        setInitial({ draft, saved: !!ownDraft });
       } else {
         setInitial({ draft: createDraft(template), saved: false });
       }
@@ -90,7 +103,10 @@ export default function Project({
 }
 
 function Workspace({ fresh }: { fresh: boolean }) {
-  const { draft, editable, saveStatus, rename } = useProjectStore((state) => state);
+  const draft = useProjectStore((state) => state.draft);
+  const editable = useProjectStore((state) => state.editable);
+  const saveStatus = useProjectStore((state) => state.saveStatus);
+  const rename = useProjectStore((state) => state.rename);
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState(draft.name);
   const conflict = saveStatus === "conflict";
@@ -100,29 +116,7 @@ function Workspace({ fresh }: { fresh: boolean }) {
     if (fresh && saveStatus === "saved") history.replaceState(null, "", "/draft/" + draft.projectId);
   }, [fresh, saveStatus, draft.projectId]);
 
-  useEffect(() => {
-    if (!failed) return;
-    const warn = (event: BeforeUnloadEvent) => {
-      event.preventDefault();
-      event.returnValue = true;
-    };
-    const protectLinks = (event: MouseEvent) => {
-      if (
-        event.target instanceof Element &&
-        event.target.closest("a[href]") &&
-        !confirm("Your draft is not saved. Leave the editor and lose your changes?")
-      ) {
-        event.preventDefault();
-        event.stopPropagation();
-      }
-    };
-    document.addEventListener("click", protectLinks, true);
-    window.addEventListener("beforeunload", warn);
-    return () => {
-      window.removeEventListener("beforeunload", warn);
-      document.removeEventListener("click", protectLinks, true);
-    };
-  }, [failed]);
+  useUnsavedChanges(failed || saveStatus === "saving");
 
   function download() {
     const link = document.createElement("a");
@@ -183,11 +177,13 @@ function Workspace({ fresh }: { fresh: boolean }) {
               ? "Read only"
               : failed
                 ? "Not saved"
-                : !draft.unpublished
-                  ? "Published"
-                  : saveStatus === "idle"
-                    ? "Autosaves on first edit"
-                    : "Saved in this browser"}
+                : saveStatus === "saving"
+                  ? "Saving…"
+                  : !draft.unpublished
+                    ? "Published"
+                    : saveStatus === "idle"
+                      ? "Autosaves on first edit"
+                      : "Saved in this browser"}
           </div>
         </div>
         <button

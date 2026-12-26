@@ -8,6 +8,7 @@ const endpoint = "https://storage.yandexcloud.net";
 const s3 = new S3Client({ endpoint, region: "ru-central1", requestChecksumCalculation: "WHEN_REQUIRED" });
 const types = {
   ".js": "application/javascript",
+  ".mjs": "application/javascript",
   ".css": "text/css",
   ".ts": "text/plain",
   ".txt": "text/plain",
@@ -24,7 +25,7 @@ async function upload(directory, prefix, cacheControl) {
     const path = `${file.parentPath}/${file.name}`;
     const extension = extname(path);
     if (!types[extension]) throw new Error(`Unknown content type for ${path}`);
-    const compress = [".js", ".css", ".ts", ".txt", ".svg"].includes(extension);
+    const compress = [".js", ".mjs", ".css", ".ts", ".txt", ".svg"].includes(extension);
     const data = await readFile(path);
     await s3.send(new PutObjectCommand({
       Bucket: bucket,
@@ -40,4 +41,6 @@ async function upload(directory, prefix, cacheControl) {
 
 await upload("public/types", "types", "public, max-age=3600");
 await upload("public/monaco", "monaco", "public, max-age=31536000, immutable");
+await upload("public/libraries", "libraries", "public, max-age=31536000, immutable");
+await upload("public/quickjs", "quickjs", "public, max-age=31536000, immutable");
 await upload(".next/static", "_next/static", "public, max-age=31536000, immutable");

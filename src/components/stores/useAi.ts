@@ -8,7 +8,7 @@ interface ChatMessage {
 }
 
 interface AiState {
-  requestAi: (text: string, files?: Content) => Promise<void>;
+  requestAi: (text: string, accountId: number, files?: Content) => Promise<void>;
   clearHistory: () => void;
   status: "idle" | "generating" | "completed" | "error";
   error: string;
@@ -23,7 +23,7 @@ export const createAiStore = () =>
     error: "",
     history: [],
     clearHistory: () => set({ history: [], response: "", status: "idle", error: "" }),
-    requestAi: async (text: string, files?: Content) => {
+    requestAi: async (text: string, accountId: number, files?: Content) => {
       const { history, status } = get();
       if (status === "generating") return;
       set({
@@ -36,6 +36,7 @@ export const createAiStore = () =>
         const response = await fetch("/api/ai", {
           method: "POST",
           body: JSON.stringify({
+            accountId,
             prompt: text,
             history,
             files,
@@ -43,6 +44,7 @@ export const createAiStore = () =>
         });
 
         if (!response.ok || !response.body) {
+          if ([401, 412].includes(response.status)) throw new Error("Account changed. Reload this page.");
           throw new Error(`Generation failed (HTTP ${response.status}).`);
         }
 
@@ -86,7 +88,6 @@ export const createAiStore = () =>
           ],
         }));
       } catch (error) {
-        console.error("AI request failed:", error);
         const message = error instanceof Error ? error.message : "Generation failed.";
         set({ status: "error", error: message });
         toast.error(message);

@@ -16,6 +16,10 @@
 # next.js
 /.next/
 /public/monaco/
+/public/libraries/
+/public/quickjs/
+/public/practice-worker.js
+/src/app/practice/versions.generated.json
 /out/
 
 # production

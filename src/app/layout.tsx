@@ -21,7 +21,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
   const assets = process.env.NEXT_PUBLIC_ASSET_PREFIX;
   return (
     <html lang="en">
-      <head>{assets && <link rel="preconnect" href={assets} />}</head>
+      <head>{assets ? <link rel="preconnect" href={assets} /> : null}</head>
       <body className="antialiased dark">
         {Number.isSafeInteger(counter) && counter > 0 && <Analytics id={counter} />}
         <AuthProvider userPromise={getUser()}>{children}</AuthProvider>

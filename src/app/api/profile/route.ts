@@ -1,51 +1,30 @@
-import { NextRequest, NextResponse } from "next/server";
-import { cookies } from "next/headers";
-import { getAuthUser, AUTH_COOKIE } from "@/services/authService";
+import { NextResponse } from "next/server";
+import { screenUser } from "@/app/api/account";
 import { getProfile, saveProfile } from "@/services/profileService";
 
-export async function GET() {
-  const cookieStore = await cookies();
-  const token = cookieStore.get(AUTH_COOKIE)?.value;
-
+export async function GET(request: Request) {
+  const user = await screenUser(Number(request.headers.get("X-Account-Id")));
+  if (user instanceof Response) return user;
   try {
-    const user = await getAuthUser(token);
-    const profile = await getProfile(user.id);
-    return NextResponse.json(profile);
-  } catch (e) {
-    console.log("get profile error:", e);
-    NextResponse.json(
-      { error: "Unauthorized: No token provided" },
-      { status: 401 },
-    );
+    return NextResponse.json(getProfile(user.id), { headers: { "Cache-Control": "no-store" } });
+  } catch {
+    return NextResponse.json({ error: "Could not load profile." }, { status: 500 });
   }
 }
 
-export async function POST(req: NextRequest) {
-  const cookieStore = await cookies();
-  const token = cookieStore.get(AUTH_COOKIE)?.value;
-
+export async function POST(request: Request) {
+  const input = await request.json().catch(() => null);
+  const user = await screenUser(input?.accountId);
+  if (user instanceof Response) return user;
   try {
-    const user = await getAuthUser(token);
-    const body = await req.json();
-    // Expecting { provider: string, key: string } in body
-    if (!body || typeof body !== "object" || !body.provider || !body.key) {
-      console.log("seve profile error (invalid body):", body);
-      return NextResponse.json(
-        { error: "Invalid request body" },
-        { status: 400 },
-      );
+    if (!saveProfile(user.id, input)) {
+      return NextResponse.json({ error: "Check provider, API key and Telegram." }, { status: 400 });
     }
-    await saveProfile(user.id, {
-      provider: body.provider,
-      key: body.key,
-      telegram: body.telegram,
-    });
-    return NextResponse.json({ ok: true });
-  } catch (e) {
-    console.log("seve profile error:", e);
-    return NextResponse.json(
-      { error: "Unauthorized: No token provided" },
-      { status: 401 },
-    );
+    return NextResponse.json(getProfile(user.id));
+  } catch (error) {
+    if ((error as { code?: string })?.code === "SQLITE_CONSTRAINT_UNIQUE") {
+      return NextResponse.json({ error: "This Telegram name is already in use." }, { status: 409 });
+    }
+    return NextResponse.json({ error: "Could not save profile." }, { status: 500 });
   }
 }

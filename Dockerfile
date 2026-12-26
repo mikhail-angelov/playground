@@ -13,6 +13,8 @@ RUN --mount=type=cache,target=/root/.npm \
     find node_modules -type f \( -name '*.map' -o -name '*.d.ts' -o -name '*.d.cts' -o -name '*.d.mts' \) -delete
 
 COPY next.config.js ./
+COPY scripts/migrate.mjs ./scripts/
+COPY src/db/migrations ./src/db/migrations/
 COPY ./.next ./.next
 COPY ./dist ./dist
 COPY ./public ./public

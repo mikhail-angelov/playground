@@ -1,4 +1,5 @@
-import { db, users, getUserApi } from "@/db";
+import { db, users } from "@/db";
+import { profileOf } from "./profileService";
 import { eq } from "drizzle-orm";
 import { cookies } from "next/headers";
 import { sendMail } from "./mailService";
@@ -86,11 +87,7 @@ export async function getUser() {
     if (!user) {
       return { error: "cannot get user: " + id };
     }
-    let hasAi = false;
-    const api = getUserApi(user);
-    if (api?.key) {
-      hasAi = true;
-    }
+    const hasAi = profileOf(user).hasKey;
     return {
       id: user.id,
       email: user.email,

@@ -9,6 +9,6 @@ const sqlitePath = process.env.DB_STORAGE || "sqlite.db";
 export const sqlite = new Database(sqlitePath);
 
 // Initialize Drizzle ORM with the database and schema
-export const db = drizzle(sqlite, { schema, logger: true });
+export const db = drizzle(sqlite, { schema });
 
 export * from "./schema";

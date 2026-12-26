@@ -1,3 +1,4 @@
+import { localWrite } from "./localWrite";
 import { showcase } from "@/lib/showcase";
 import { v4 } from "uuid";
 import { contentFiles, type Content } from "@/dto/project.dto";
@@ -8,9 +9,15 @@ export interface Draft {
   fileContents: Content;
   tags: string[];
   publishedBy?: number;
+  publishedRevision?: string | null;
+  publicationConflict?: boolean;
+  fromArcade?: boolean;
   unpublished: boolean;
   updated: number;
 }
+
+export type ArcadeDraft = Pick<Draft, "projectId" | "name" | "updated"> & { level: string };
+export type LocalProject = Draft | ArcadeDraft;
 
 const prefix = "js2go:draft:";
 
@@ -126,14 +133,19 @@ export function createDraft(template: Template = "counter"): Draft {
   };
 }
 
-export function readDraft(id: string): Draft | null {
+export function readLocalProject(id: string): LocalProject | null {
   const raw = localStorage.getItem(prefix + id);
   if (!raw) return null;
-  const draft: Draft = JSON.parse(raw);
+  const draft: LocalProject = JSON.parse(raw);
+  if (draft.projectId !== id || !Number.isFinite(draft.updated) || typeof draft.name !== "string") {
+    throw new Error("Unreadable draft.");
+  }
+  if ("level" in draft) {
+    if (typeof draft.level !== "string") throw new Error("Unreadable level.");
+    return draft;
+  }
   if (
-    draft.projectId !== id ||
     !Array.isArray(draft.tags) ||
-    typeof draft.name !== "string" ||
     !contentFiles.every((file) => typeof draft.fileContents[file] === "string")
   ) {
     throw new Error("Unreadable draft.");
@@ -141,7 +153,12 @@ export function readDraft(id: string): Draft | null {
   return draft;
 }
 
-export function saveDraft(draft: Draft) {
+export function readDraft(id: string): Draft | null {
+  const draft = readLocalProject(id);
+  return draft && "fileContents" in draft ? draft : null;
+}
+
+export function saveDraft(draft: LocalProject) {
   try {
     localStorage.setItem(prefix + draft.projectId, JSON.stringify(draft));
     return true;
@@ -150,18 +167,24 @@ export function saveDraft(draft: Draft) {
   }
 }
 
-export function removeDraft(draft: Draft) {
-  if (readDraft(draft.projectId)?.updated !== draft.updated) return false;
-  localStorage.removeItem(prefix + draft.projectId);
-  return true;
+export function withDraftLock<T>(id: string, operation: () => T) {
+  return localWrite(prefix + id, operation);
+}
+
+export function removeDraft(draft: LocalProject) {
+  return withDraftLock(draft.projectId, () => {
+    if (readLocalProject(draft.projectId)?.updated !== draft.updated) return false;
+    localStorage.removeItem(prefix + draft.projectId);
+    return true;
+  });
 }
 
 export function listDrafts() {
-  const drafts: Draft[] = [];
+  const drafts: LocalProject[] = [];
   for (const key of Object.keys(localStorage)) {
     if (!key.startsWith(prefix)) continue;
     try {
-      const draft = readDraft(key.slice(prefix.length));
+      const draft = readLocalProject(key.slice(prefix.length));
       if (draft) drafts.push(draft);
     } catch {
       // A damaged record must not hide the rest of the drafts.

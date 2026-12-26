@@ -19,9 +19,12 @@ export default function EditorPanel({
   position?: Position;
   onProblems: (problems: Problem[]) => void;
 }) {
-  const { draft, editable, setContent } = useProjectStore((state) => state);
-  const files = draft.fileContents;
-  const root = `file:///projects/${draft.projectId}/`;
+  const projectId = useProjectStore((state) => state.draft.projectId);
+  const editable = useProjectStore((state) => state.editable);
+  const setContent = useProjectStore((state) => state.setContent);
+  const files = useProjectStore((state) => state.draft.fileContents);
+  const fromArcade = useProjectStore((state) => state.draft.fromArcade);
+  const root = `file:///projects/${projectId}/`;
   const [instance, setInstance] = useState<Monaco>();
   const [checked, setChecked] = useState(true);
   const [unavailable, setUnavailable] = useState(false);
@@ -134,7 +137,10 @@ export default function EditorPanel({
               view.current?.getModel()?.uri.toString() === root + file &&
               value !== files[file]
             ) {
-              if (!edited.current) edited.current = goal("code_edit");
+              if (!edited.current) {
+                edited.current = goal("code_edit");
+                if (fromArcade) goal("arcade_code_edit");
+              }
               setContent({ [file]: value });
             }
           }}

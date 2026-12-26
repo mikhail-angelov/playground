@@ -1,5 +1,15 @@
 import Link from "next/link";
-import { ArrowUpRight, Box, Braces, CalendarDays, FileText, Image as ImageIcon, Sigma } from "lucide-react";
+import {
+  ArrowUpRight,
+  Box,
+  BookOpen,
+  Gamepad2,
+  Braces,
+  CalendarDays,
+  FileText,
+  Image as ImageIcon,
+  Sigma,
+} from "lucide-react";
 import LocalDrafts from "@/components/LocalDrafts";
 import Footer from "@/components/Footer";
 import Brand from "@/components/Brand";
@@ -28,6 +38,9 @@ export default async function LandingPage() {
           >
             <Link prefetch={false} href="/top">
               Gallery
+            </Link>
+            <Link prefetch={false} href="/practice" className="hidden sm:inline">
+              Practice
             </Link>
             <a className="hidden sm:inline" href="#tools">
               Tools
@@ -78,7 +91,7 @@ export default async function LandingPage() {
               </Link>
             </div>
             <p className="mt-3 text-xs text-[#b4b4c5]">Drafts stay in this browser. Sign in to publish.</p>
-            <LocalDrafts latest />
+            <LocalDrafts latest="code" />
           </section>
           <Playground />
         </main>
@@ -102,6 +115,32 @@ export default async function LandingPage() {
                 <p className="mt-1 text-xs text-[#adadbf]">{detail}</p>
               </Link>
             ))}
+          </div>
+          <div className="mt-5 grid gap-3 sm:grid-cols-2">
+            <Link
+              prefetch={false}
+              href="/practice"
+              className="flex items-center gap-4 rounded-xl border border-[#453a60] bg-[#211d30] p-4 hover:border-[#c5afff]"
+            >
+              <BookOpen className="shrink-0 text-[#cabaff]" />
+              <div>
+                <h3 className="font-semibold">JavaScript practice</h3>
+                <p className="text-sm text-[#c8c0da]">Solve interview problems and test your code.</p>
+              </div>
+              <ArrowUpRight className="ml-auto shrink-0" size={18} />
+            </Link>
+            <Link
+              prefetch={false}
+              href="/arcade"
+              className="flex items-center gap-4 rounded-xl border border-[#345953] bg-[#152a2c] p-4 hover:border-[#93c49b]"
+            >
+              <Gamepad2 className="shrink-0 text-[#c5f9a0]" />
+              <div>
+                <h3 className="font-semibold">Arcade · Firefly Trail</h3>
+                <p className="text-sm text-[#c6dcda]">Solve a maze or build a level for a friend.</p>
+              </div>
+              <ArrowUpRight className="ml-auto shrink-0" size={18} />
+            </Link>
           </div>
           <nav
             aria-label="Starter examples"

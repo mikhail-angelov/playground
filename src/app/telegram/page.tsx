@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Script from "next/script";
 import Link from "next/link";
 import { Loader2, ExternalLink, ShieldAlert, Cpu } from "lucide-react";
@@ -43,21 +43,21 @@ export default function TelegramPage() {
   const [isDebug, setIsDebug] = useState(false);
   const [debugNik, setDebugNik] = useState("");
 
+  const lastRequest = useRef(0);
+
   const fetchProjects = async (nik: string) => {
+    const request = ++lastRequest.current;
+    setTelegramNik(nik);
+    setProjects([]);
+    setError(null);
     setLoading(true);
     try {
       const data = await getTelegramProjects(nik);
-      setProjects(data as ProjectTelegramDto[]);
-      if (data.length === 0) {
-        setError(`No projects found for Telegram user: ${nik}. Make sure you saved this username in your profile and tagged projects with "telegram".`);
-      } else {
-        setError(null);
-      }
-    } catch (err) {
-      console.error(err);
-      setError("Failed to fetch projects.");
+      if (request === lastRequest.current) setProjects(data);
+    } catch {
+      if (request === lastRequest.current) setError("Failed to fetch projects. Please retry.");
     } finally {
-      setLoading(false);
+      if (request === lastRequest.current) setLoading(false);
     }
   };
 
@@ -71,9 +71,9 @@ export default function TelegramPage() {
         const user = webapp.initDataUnsafe?.user;
         if (user?.username) {
           const nik = user.username.startsWith("@") ? user.username : `@${user.username}`;
-          setTelegramNik(nik);
           fetchProjects(nik);
         } else {
+          setLoading(false);
           setError("Telegram username not found. Make sure you have a username set in Telegram.");
         }
       }
@@ -89,7 +89,6 @@ export default function TelegramPage() {
     e.preventDefault();
     if (debugNik) {
       const nik = debugNik.startsWith("@") ? debugNik : `@${debugNik}`;
-      setTelegramNik(nik);
       fetchProjects(nik);
     }
   };
@@ -101,11 +100,10 @@ export default function TelegramPage() {
         strategy="beforeInteractive"
         onLoad={() => {
           // Trigger init if script loads after component mount
-          if (window.Telegram?.WebApp && !telegramNik) {
+          if (window.Telegram?.WebApp && !lastRequest.current) {
             const user = window.Telegram.WebApp.initDataUnsafe?.user;
             if (user?.username) {
               const nik = user.username.startsWith("@") ? user.username : `@${user.username}`;
-              setTelegramNik(nik);
               fetchProjects(nik);
             }
           }
@@ -152,15 +150,15 @@ export default function TelegramPage() {
             <Loader2 className="w-10 h-10 text-blue-500 animate-spin" />
             <p className="text-zinc-400 animate-pulse">Scanning your projects...</p>
           </div>
-        ) : error && projects.length === 0 ? (
+        ) : error || projects.length === 0 ? (
           <div className="flex-1 flex flex-col items-center justify-center text-center space-y-4">
             <div className="w-16 h-16 bg-red-500/10 rounded-full flex items-center justify-center">
               <ShieldAlert className="w-8 h-8 text-red-500" />
             </div>
             <div className="space-y-2">
-              <h2 className="text-xl font-semibold">No Apps Found</h2>
+              <h2 className="text-xl font-semibold">{error ? "Could not load apps" : "No Apps Found"}</h2>
               <p className="text-zinc-400 max-w-xs mx-auto">
-                {error}
+                {error ?? `No projects found for Telegram user: ${telegramNik}. Check your profile and the "telegram" tag.`}
               </p>
             </div>
             {telegramNik && (

@@ -1,4 +1,13 @@
 type Goal =
+  | "practice_run"
+  | "practice_pass"
+  | "arcade_code_edit"
+  | "game_start"
+  | "challenge_start"
+  | "game_win"
+  | "level_edit"
+  | "level_test"
+  | "level_share"
   | "editor_open"
   | "code_edit"
   | "preview_run"
@@ -17,7 +26,9 @@ type Tool = "json" | "md" | "dayjs" | "lodash" | "image" | "3d";
 type Metrika = ((...args: unknown[]) => void) & { a?: unknown[][]; l?: number };
 
 declare global {
-  interface Window { ym?: Metrika }
+  interface Window {
+    ym?: Metrika;
+  }
 }
 
 let counter = 0;
@@ -26,7 +37,9 @@ let lastPage = "";
 export function startAnalytics(id: number) {
   if (counter || !id || location.hostname !== "js2go.ru") return;
   if (!window.ym) {
-    const queue: Metrika = (...args) => { queue.a?.push(args); };
+    const queue: Metrika = (...args) => {
+      queue.a?.push(args);
+    };
     queue.a = [];
     queue.l = Date.now();
     window.ym = queue;
@@ -58,8 +71,9 @@ export function stopAnalytics() {
 // Never send draft identifiers, project names, auth queries, or arbitrary paths.
 function pagePath(path: string) {
   if (/^\/(draft|project)\//.test(path)) return "/editor";
+  if (path === "/practice" || path.startsWith("/practice/")) return "/practice";
   if (path.startsWith("/view/")) return "/view";
-  if (path === "/" || /^\/(top|my|json|dayjs|lodash|3d|image|md|signup)$/.test(path)) return path;
+  if (path === "/" || /^\/(top|my|arcade|json|dayjs|lodash|3d|image|md|signup)$/.test(path)) return path;
   return "/other";
 }
 

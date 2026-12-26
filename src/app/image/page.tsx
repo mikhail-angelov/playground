@@ -1,4 +1,6 @@
 "use client";
+import { toast } from "sonner";
+import { loadSnapshot } from "./loadSnapshot";
 import { goal } from "@/lib/analytics";
 import React, { useEffect, useRef, useState } from "react";
 import {
@@ -39,6 +41,8 @@ export default function Page() {
   const [undoStack, setUndoStack] = useState<string[]>([]);
   const [redoStack, setRedoStack] = useState<string[]>([]);
   const isHistoryLoading = useRef(false);
+  const [restoring, setRestoring] = useState(false);
+  const uploadEpoch = useRef(0);
   const maxHistory = 50;
 
   useEffect(() => {
@@ -82,6 +86,7 @@ export default function Page() {
     saveHistory();
 
     return () => {
+      fabricRef.current = null;
       canvas.dispose();
       window.removeEventListener("resize", handleResize);
     };
@@ -90,6 +95,7 @@ export default function Page() {
   // Separate useEffect for keyboard shortcuts to avoid re-initializing canvas
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
+      if (isHistoryLoading.current) return;
       // Don't trigger shortcuts if user is typing in an input or IText is editing
       if (
         document.activeElement?.tagName === "INPUT" ||
@@ -124,7 +130,7 @@ export default function Page() {
     if (!fabricRef.current || isHistoryLoading.current) return;
     // We store the canvas state as a JSON string
     // We include custom properties like isCropRect
-    const json = JSON.stringify(fabricRef.current.toJSON());
+    const json = JSON.stringify(fabricRef.current.toObject(["isCropRect"]));
 
     setUndoStack(prev => {
       const last = prev[prev.length - 1];
@@ -135,56 +141,37 @@ export default function Page() {
     setRedoStack([]);
   };
 
-  const undo = async () => {
-    if (!fabricRef.current || undoStack.length <= 1) return;
-
-    isHistoryLoading.current = true;
-    const current = undoStack[undoStack.length - 1];
-    const previous = undoStack[undoStack.length - 2];
-
-    setRedoStack(prev => [...prev, current]);
-    setUndoStack(prev => prev.slice(0, -1));
-
-    await fabricRef.current.loadFromJSON(JSON.parse(previous));
-
-    // Restore cropRectRef if it exists in the loaded state
-    const cropRect = fabricRef.current.getObjects().find((obj: any) => obj.isCropRect) as fabric.Rect;
-    if (cropRect) {
-      cropRectRef.current = cropRect;
-      setIsCropActive(true);
-    } else {
-      cropRectRef.current = null;
-      setIsCropActive(false);
+  const restore = async (direction: "undo" | "redo") => {
+    const canvas = fabricRef.current;
+    const back = direction === "undo";
+    const snapshot = back ? undoStack.at(-2) : redoStack.at(-1);
+    if (!canvas || !snapshot || isHistoryLoading.current) return;
+    uploadEpoch.current++;
+    setRestoring(true);
+    try {
+      if (!(await loadSnapshot(canvas, snapshot, isHistoryLoading))) return;
+      if (fabricRef.current !== canvas) return;
+      const crop = canvas.getObjects().find(obj => "isCropRect" in obj && obj.isCropRect);
+      cropRectRef.current = crop instanceof fabric.Rect ? crop : null;
+      setIsCropActive(!!cropRectRef.current);
+      setSelectedObject(null);
+      canvas.renderAll();
+      if (back) {
+        setRedoStack(prev => [...prev, undoStack[undoStack.length - 1]]);
+        setUndoStack(prev => prev.slice(0, -1));
+      } else {
+        setUndoStack(prev => [...prev, snapshot]);
+        setRedoStack(prev => prev.slice(0, -1));
+      }
+    } catch {
+      toast.error("Could not restore the image. Please try again.");
+    } finally {
+      setRestoring(false);
     }
-
-    fabricRef.current.renderAll();
-    isHistoryLoading.current = false;
   };
 
-  const redo = async () => {
-    if (!fabricRef.current || redoStack.length === 0) return;
-
-    isHistoryLoading.current = true;
-    const next = redoStack[redoStack.length - 1];
-
-    setUndoStack(prev => [...prev, next]);
-    setRedoStack(prev => prev.slice(0, -1));
-
-    await fabricRef.current.loadFromJSON(JSON.parse(next));
-
-    // Restore cropRectRef if it exists in the loaded state
-    const cropRect = fabricRef.current.getObjects().find((obj: any) => obj.isCropRect) as fabric.Rect;
-    if (cropRect) {
-      cropRectRef.current = cropRect;
-      setIsCropActive(true);
-    } else {
-      cropRectRef.current = null;
-      setIsCropActive(false);
-    }
-
-    fabricRef.current.renderAll();
-    isHistoryLoading.current = false;
-  };
+  const undo = () => restore("undo");
+  const redo = () => restore("redo");
 
   const toggleCrop = () => {
     if (!fabricRef.current) return;
@@ -260,13 +247,16 @@ export default function Page() {
     const file = e.target.files?.[0];
     if (!file) return;
 
+    const epoch = uploadEpoch.current;
     const reader = new FileReader();
     reader.onload = async (f) => {
       const data = f.target?.result as string;
+      if (epoch !== uploadEpoch.current) return;
       const img = await fabric.FabricImage.fromURL(data);
+      if (epoch !== uploadEpoch.current) return;
       img.scaleToWidth(200);
-      fabricRef.current?.add(img);
       fabricRef.current?.centerObject(img);
+      fabricRef.current?.add(img);
       fabricRef.current?.setActiveObject(img);
     };
     reader.readAsDataURL(file);
@@ -284,12 +274,21 @@ export default function Page() {
     }
   };
 
-  const updateProperty = (prop: string, value: any) => {
-    if (selectedObject) {
-      selectedObject.set(prop as keyof fabric.Object, value);
-      fabricRef.current?.renderAll();
-    }
+  const propertyChanged = useRef(false);
+
+  const updateProperty = (prop: keyof fabric.Object, value: number | string) => {
+    if (!selectedObject || isHistoryLoading.current || Number.isNaN(value)) return;
+    selectedObject.set(prop, value);
+    selectedObject.setCoords();
+    propertyChanged.current = true;
+    fabricRef.current?.renderAll();
   };
+
+  function commitProperty() {
+    if (!propertyChanged.current) return;
+    propertyChanged.current = false;
+    saveHistory();
+  }
 
   const exportCanvas = async () => {
     if (!fabricRef.current) return;
@@ -367,7 +366,7 @@ export default function Page() {
   };
 
   return (
-    <div className="flex flex-col h-screen bg-zinc-950 text-zinc-100 font-sans">
+    <div inert={restoring} aria-busy={restoring} className="flex flex-col h-screen bg-zinc-950 text-zinc-100 font-sans">
       <Header
         left={
           <div className="flex items-center space-x-4">
@@ -475,7 +474,13 @@ export default function Page() {
             </h3>
 
             {selectedObject ? (
-              <div className="space-y-4">
+              <div
+                className="space-y-4"
+                onBlur={commitProperty}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter" && event.target instanceof HTMLInputElement) event.target.blur();
+                }}
+              >
                 <div className="space-y-2">
                   <Label className="text-[10px] text-zinc-400 uppercase">Position</Label>
                   <div className="grid grid-cols-2 gap-2">

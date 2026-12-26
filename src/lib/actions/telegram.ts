@@ -1,6 +1,8 @@
 "use server";
 
 import { db, users, projects } from "@/db";
+import { telegramHandle } from "@/services/profileService";
+import { publicationKey } from "@/services/publicationKey";
 import { eq, sql } from "drizzle-orm";
 
 export interface ProjectTelegramDto {
@@ -13,49 +15,41 @@ export interface ProjectTelegramDto {
 
 export async function getTelegramProjects(telegramNik: string): Promise<ProjectTelegramDto[]> {
   try {
-    // 1. Find user by telegram username (nik)
-    // Ensure the username starts with @ if it's being compared to stored values
-    const formattedNik = telegramNik.startsWith("@") ? telegramNik : `@${telegramNik}`;
-
-    const user = await db
-      .select()
+    const handle = telegramHandle(telegramNik);
+    if (!handle) return [];
+    const matches = db
+      .select({ id: users.id })
       .from(users)
-      .where(eq(users.telegram, formattedNik.toLowerCase()))
-      .get();
+      .where(eq(users.telegram, handle))
+      .limit(2)
+      .all();
+    if (!matches.length) return [];
+    if (matches.length > 1) throw new Error("Ambiguous Telegram username");
+    const [user] = matches;
 
-    if (!user) {
-      console.log(`No user found for telegram username: ${formattedNik}`);
-      return [];
-    }
-
-    // 2. Find projects for this user that have the "telegram" tag
-    // Since tags is stored as JSON array in SQLite, we can use sql helper for json_each or similar
-    // but for simplicity and better performance if the list is small, we can fetch all and filter,
-    // or use a json_contains like logic. SQLite json_each is common.
-    
-    // Using Drizzle sql for JSON filtering in SQLite
     const userProjects = await db
       .select({
         id: projects.id,
         projectId: projects.projectId,
         name: projects.name,
         image: projects.image,
+        revision: projects.revision,
       })
       .from(projects)
       .where(
         sql`${projects.userId} = ${user.id} AND EXISTS (
           SELECT 1 FROM json_each(${projects.tags}) WHERE value = 'telegram'
-        )`
+        )`,
       )
       .all();
 
-    const result =  userProjects.map((proj) => ({
+    const result = userProjects.map(({ revision, ...proj }) => ({
       ...proj,
-      url: `${process.env.APP_HOST}/${proj.projectId}.html`,
+      url: `${process.env.APP_HOST}/${publicationKey(proj.projectId, revision)}.html`,
     }));
     return result;
-  } catch (error) {
-    console.error("Error fetching telegram projects:", error);
-    return [];
+  } catch {
+    console.error("telegram_projects_failed");
+    throw new Error("Could not load Telegram projects.");
   }
 }

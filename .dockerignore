@@ -3,6 +3,8 @@
 !package-lock.json
 !next.config.js
 !dist/
+!scripts/migrate.mjs
+!src/db/migrations/
 !public/
 !.next/
 .next/cache/

@@ -1,31 +1,31 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getUser } from "@/services/authService";
-import { upload, ProjectOwnershipError } from "@/services/projectsService";
+import { screenUser } from "@/app/api/account";
+import { upload, ProjectOwnershipError, PublicationConflict } from "@/services/projectsService";
 import { contentFiles } from "@/dto/project.dto";
 
 export async function POST(req: NextRequest) {
-  const user = await getUser();
-  if (!user.id) return NextResponse.json({ error: "Sign in to publish." }, { status: 401 });
   const body = await req.json().catch(() => null);
-  const { name, projectId, content, image, tags = [] } = body ?? {};
+  const user = await screenUser(body?.accountId);
+  if (user instanceof Response) return user;
+  const { name, projectId, content, image, tags = [], previousRevision = null } = body;
   if (
     typeof name !== "string" ||
     !name.trim() ||
     typeof projectId !== "string" ||
     !/^[\w-]{1,100}$/.test(projectId) ||
+    (previousRevision !== null && typeof previousRevision !== "string") ||
     !content ||
     !contentFiles.every((file) => typeof content[file] === "string") ||
     !Array.isArray(tags) ||
     !tags.every((tag) => typeof tag === "string") ||
     (image != null && (typeof image !== "string" || !image.startsWith("data:image/png;base64,")))
   ) {
-    return NextResponse.json(
-      { error: "Check the project name, files and cover." },
-      { status: 400 },
-    );
+    return NextResponse.json({ error: "Check the project name, files and cover." }, { status: 400 });
   }
   try {
-    await upload({
+    const publication = await upload({
+      reconcileOnly: body.reconcileOnly === true,
+      previousRevision,
       name: name.trim(),
       projectId,
       content,
@@ -34,8 +34,14 @@ export async function POST(req: NextRequest) {
       userId: user.id,
       email: user.email,
     });
-    return NextResponse.json({ projectId });
+    return NextResponse.json(publication);
   } catch (error) {
+    if (error instanceof PublicationConflict) {
+      return NextResponse.json(
+        { error: "Another publication was saved. Open the published version or save your work as a copy." },
+        { status: 409 },
+      );
+    }
     if (error instanceof ProjectOwnershipError) {
       return NextResponse.json(
         { error: "Only the owner can update this project. Make a copy first." },

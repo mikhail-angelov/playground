@@ -1,16 +1,25 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getUser } from "@/services/authService";
-import { updateProject } from "@/services/projectsService";
+import { screenUser } from "@/app/api/account";
+import { renameProject, PublicationConflict, ProjectOwnershipError } from "@/services/projectsService";
 
 export async function POST(req: NextRequest) {
-  const user = await getUser();
-  if (!user.id) return NextResponse.json({ error: "Sign in first." }, { status: 401 });
-  const { name, projectId } = (await req.json().catch(() => null)) ?? {};
+  const body = await req.json().catch(() => null);
+  const user = await screenUser(body?.accountId);
+  if (user instanceof Response) return user;
+  const { name, projectId } = body;
   if (typeof name !== "string" || !name.trim() || typeof projectId !== "string") {
     return NextResponse.json({ error: "Invalid name or project." }, { status: 400 });
   }
-  const result = await updateProject(projectId, user.id, { name: name.trim() });
-  if (!result.changes)
-    return NextResponse.json({ error: "Cannot rename this project." }, { status: 403 });
-  return NextResponse.json({ success: true });
+  try {
+    const result = await renameProject(projectId, user.id, name.trim());
+    return NextResponse.json({ success: true, ...result });
+  } catch (error) {
+    if (error instanceof ProjectOwnershipError) {
+      return NextResponse.json({ error: "Cannot rename this project." }, { status: 403 });
+    }
+    if (error instanceof PublicationConflict) {
+      return NextResponse.json({ error: "The project changed. Reload and retry." }, { status: 409 });
+    }
+    return NextResponse.json({ error: "Could not publish the new name." }, { status: 502 });
+  }
 }

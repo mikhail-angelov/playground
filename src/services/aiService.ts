@@ -1,56 +1,35 @@
 import OpenAI from "openai";
-import { eq } from "drizzle-orm";
-import { db, users, getUserApi, ProfileDto } from "../db";
+import { getCredentials } from "./profileService";
+import { extractProjectFiles } from "@/lib/aiFiles";
+import type { Content } from "@/dto/project.dto";
 
 const BASE_URLS: Record<string, string> = {
   deepseek: process.env.AI_BASE_URL_DEEPSEEK || "https://api.deepseek.com",
   openai: process.env.AI_BASE_URL_OPENAI || "https://api.openai.com/v1",
-  yandex:
-    process.env.AI_BASE_URL_YANDEX ||
-    "https://llm.api.cloud.yandex.net/v1",
+  yandex: process.env.AI_BASE_URL_YANDEX || "https://llm.api.cloud.yandex.net/v1",
 };
 const MODELS: Record<string, string> = {
   deepseek: process.env.AI_MODEL_DEEPSEEK || "deepseek-chat",
   openai: process.env.AI_MODEL_OPENAI || "gpt-4o",
-  yandex:
-    process.env.AI_MODEL_YANDEX ||
-    "gpt://b1gimvlm8a6gf8q18keq/yandexgpt/latest",
+  yandex: process.env.AI_MODEL_YANDEX || "gpt://b1gimvlm8a6gf8q18keq/yandexgpt/latest",
 };
-
-const getAi = (api: ProfileDto) => {
-  const openai = new OpenAI({
-    baseURL: BASE_URLS.deepseek, // Default to Deepseek
-    apiKey: api.key,
-  });
-  if (api.provider === 'deepseek') {
-      openai.baseURL = BASE_URLS.deepseek;
-  } else if (api.provider === 'openai') {
-      openai.baseURL = BASE_URLS.openai;
-  }
-  return openai;
-};
-
-function extractCode(content: string, language: string): string {
-  const regex = new RegExp(`\`\`\`${language}:[\\s\\S]*?\\n([\\s\\S]*?)\`\`\``, 'g');
-  const matches = [...content.matchAll(regex)];
-  return matches.map(m => m[1]).join('\n');
-}
 
 function validateCode(content: string, isRefinement: boolean): string[] {
   const issues: string[] = [];
-  const html = extractCode(content, 'html');
-  const css = extractCode(content, 'css');
-  const js = extractCode(content, 'js');
+  const files = extractProjectFiles(content);
+  const html = files["index.html"];
+  const css = files["style.css"];
+  const js = files["script.js"];
+  if (!isRefinement && !html && !content.includes("index.html")) issues.push("Missing HTML structure");
+  if (html && !html.includes("<!DOCTYPE html>") && !html.includes("<html"))
+    issues.push("HTML might be incomplete");
 
-  if (!isRefinement && !html && !content.includes('index.html')) issues.push("Missing HTML structure");
-  if (html && !html.includes('<!DOCTYPE html>') && !html.includes('<html')) issues.push("HTML might be incomplete");
-  
   // Basic bracket matching
   const checkBrackets = (str: string) => {
     let count = 0;
     for (const char of str) {
-      if (char === '{') count++;
-      if (char === '}') count--;
+      if (char === "{") count++;
+      if (char === "}") count--;
     }
     return count === 0;
   };
@@ -59,15 +38,9 @@ function validateCode(content: string, isRefinement: boolean): string[] {
   if (js && !checkBrackets(js)) issues.push("JS has unmatched brackets");
 
   // Partial update detection
-  const partialPatterns = [
-    /\/\/ \.\.\./,
-    /\/* \.\.\. *\//,
-    /\.\.\. \[.*\]/,
-    /\/\/ rest of/i,
-    /\* rest of/i
-  ];
-  
-  if (partialPatterns.some(p => p.test(content))) {
+  const partialPatterns = [/\/\/ \.\.\./, /\/* \.\.\. *\//, /\.\.\. \[.*\]/, /\/\/ rest of/i, /\* rest of/i];
+
+  if (partialPatterns.some((p) => p.test(content))) {
     issues.push("Detected partial code snippet (omission comment). Please provide the full file content.");
   }
 
@@ -82,24 +55,13 @@ export interface ChatMessage {
 export async function* makeAiRequest(request: {
   userId: number;
   prompt: string;
+  signal: AbortSignal;
   history?: ChatMessage[];
-  files?: any;
+  files?: Content;
 }): AsyncGenerator<string> {
-  const user = db
-    .select()
-    .from(users)
-    .where(eq(users.id, request.userId))
-    .get();
-
-  if (!user || !user.api) {
-    throw new Error("User not found");
-  }
-  const api = getUserApi(user);
-  if (!api) {
-    throw new Error("User has no api");
-  }
-
-  const openai = getAi(api);
+  const api = getCredentials(request.userId);
+  if (!api.key) throw new Error("Missing API key");
+  const openai = new OpenAI({ baseURL: BASE_URLS[api.provider], apiKey: api.key, maxRetries: 0 });
 
   const systemPrompt = `You are a Vibe Coder Agent. Your goal is to build high-quality, modern, and beautiful web applications.
 Follow these steps:
@@ -119,10 +81,19 @@ Use ONLY these file blocks:
 
 Make sure the designs are "premium" and "wow" the user. Use modern CSS (gradients, glassmorphism, animations).
 Inform the user about your logic and decisions before the code blocks.`;
-console.log(request.history);
+
   const messages: ChatMessage[] = [
     { role: "system", content: systemPrompt },
-    ...(request.files ? [{ role: "system" as const, content: `Current Project Files:\n${Object.entries(request.files).map(([name, content]) => `--- ${name} ---\n${content}`).join('\n\n')}` }] : []),
+    ...(request.files
+      ? [
+          {
+            role: "system" as const,
+            content: `Current Project Files:\n${Object.entries(request.files)
+              .map(([name, content]) => `--- ${name} ---\n${content}`)
+              .join("\n\n")}`,
+          },
+        ]
+      : []),
     ...(request.history || []),
     { role: "user", content: request.prompt },
   ];
@@ -130,17 +101,21 @@ console.log(request.history);
   let fullContent = "";
   let finished = false;
 
-  while (!finished) {
+  const maxContinuations = 3;
+  for (let attempt = 0; !finished; attempt++) {
+    request.signal.throwIfAborted();
+    if (attempt > maxContinuations) throw new Error("Generation exceeded the continuation limit.");
     const stream = await openai.chat.completions.create({
-      messages: messages as any,
-      model: MODELS[api.provider] || "deepseek-chat",
+      messages,
+      model: MODELS[api.provider],
       stream: true,
-    });
+    }, { signal: request.signal });
 
     let currentChunkContent = "";
     let needsContinuation = false;
 
     for await (const chunk of stream) {
+      request.signal.throwIfAborted();
       const content = chunk.choices[0]?.delta?.content || "";
       if (content) {
         currentChunkContent += content;
@@ -155,16 +130,21 @@ console.log(request.history);
         }
         // Auto-continue logic
         messages.push({ role: "assistant", content: currentChunkContent });
-        messages.push({ role: "user", content: "Your output was cut off. Please continue exactly where you left off. Do NOT repeat or wrap in new code blocks if you were in the middle of one." });
+        messages.push({
+          role: "user",
+          content:
+            "Your output was cut off. Please continue exactly where you left off. Do NOT repeat or wrap in new code blocks if you were in the middle of one.",
+        });
         needsContinuation = true;
         break; // Break the inner loop to restart with the new messages
       } else if (finishReason === "stop") {
         finished = true;
+        break;
       } else if (finishReason === "content_filter") {
         throw new Error("The provider stopped generation.");
       }
     }
-    
+
     if (!finished && !needsContinuation) {
       throw new Error("The provider ended generation without a completion signal.");
     }
@@ -176,7 +156,7 @@ console.log(request.history);
   const isRefinement = !!request.history && request.history.length > 0;
   const issues = validateCode(fullContent, isRefinement);
   if (issues.length > 0) {
-    yield `\n\n> [!WARNING]\n> **Validation Issues Found:**\n> - ${issues.join('\n> - ')}\n`;
+    yield `\n\n> [!WARNING]\n> **Validation Issues Found:**\n> - ${issues.join("\n> - ")}\n`;
   } else {
     yield `\n\n> [!NOTE]\n> **Code Validated:** No major syntax issues detected. Ready to roll! 🚀\n`;
   }

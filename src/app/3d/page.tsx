@@ -1,4 +1,5 @@
 "use client";
+import { changeHistory } from "./history";
 import { goal } from "@/lib/analytics";
 import React, { useEffect, useRef, useState, Suspense } from "react";
 import {
@@ -277,7 +278,10 @@ Scene.displayName = "Scene";
 
 export default function Page() {
   // State for 3D objects
-  const [objects, setObjects] = useState<CadObject[]>([
+  const [{ past, present: objects, future }, dispatch] = React.useReducer(changeHistory<CadObject[]>, {
+    past: [],
+    future: [],
+    present: [
     {
       id: "1",
       name: "Cube 1",
@@ -300,7 +304,8 @@ export default function Page() {
       dimensions: { width: 80, height: 80, depth: 80 },
       selectedFaceIndex: null,
     },
-  ]);
+    ],
+  });
 
   // Selected object state
   const [selectedId, setSelectedId] = useState<string | null>("1");
@@ -316,10 +321,6 @@ export default function Page() {
   // Import status
   const [importStatus, setImportStatus] = useState<string>("");
 
-  // Undo/redo stacks
-  const [undoStack, setUndoStack] = useState<CadObject[][]>([objects]);
-  const [redoStack, setRedoStack] = useState<CadObject[][]>([]);
-
   // File input ref for importing
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -330,29 +331,11 @@ export default function Page() {
   const edited = useRef(false);
   const updateObjects = (newObjects: CadObject[]) => {
     if (!edited.current) edited.current = goal("tool_use", "3d");
-    setUndoStack((prev) => [...prev, objects]);
-    setRedoStack([]);
-    setObjects(newObjects);
+    dispatch({ type: "edit", value: newObjects });
   };
 
-  // Undo function
-  const undo = () => {
-    if (undoStack.length <= 1) return;
-    const prevState = undoStack[undoStack.length - 2];
-    const currentState = undoStack[undoStack.length - 1];
-    setRedoStack((prev) => [...prev, currentState]);
-    setUndoStack((prev) => prev.slice(0, -1));
-    setObjects(prevState);
-  };
-
-  // Redo function
-  const redo = () => {
-    if (redoStack.length === 0) return;
-    const nextState = redoStack[redoStack.length - 1];
-    setUndoStack((prev) => [...prev, objects]);
-    setRedoStack((prev) => prev.slice(0, -1));
-    setObjects(nextState);
-  };
+  const undo = () => dispatch({ type: "undo" });
+  const redo = () => dispatch({ type: "redo" });
 
   // Handle file import
   const handleFileImport = (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -808,7 +791,7 @@ export default function Page() {
                 size="icon"
                 className="h-8 w-8 text-zinc-400 hover:text-white"
                 onClick={undo}
-                disabled={undoStack.length <= 1}
+                disabled={past.length === 0}
               >
                 <Undo2 className="w-4 h-4" />
               </Button>
@@ -817,7 +800,7 @@ export default function Page() {
                 size="icon"
                 className="h-8 w-8 text-zinc-400 hover:text-white"
                 onClick={redo}
-                disabled={redoStack.length === 0}
+                disabled={future.length === 0}
               >
                 <Redo2 className="w-4 h-4" />
               </Button>

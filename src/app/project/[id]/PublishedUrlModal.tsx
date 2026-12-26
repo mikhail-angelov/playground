@@ -1,12 +1,11 @@
+import { useSignIn } from "./useSignIn";
 import { goal } from "@/lib/analytics";
 import { useEffect, useRef, useState, type PointerEvent } from "react";
 import { toast } from "sonner";
 import { useProjectStore } from "@/components/providers/ProjectStoreProvider";
 import { Button } from "@/components/ui/button";
-import getCroppedImg from "@/lib/cropImage";
+import type { Point } from "@/lib/publishProject";
 import { optimizeImage, dataUrlToImage } from "@/lib/optimizeImage";
-
-type Point = { x: number; y: number };
 
 export default function PublishedUrlModal({
   userId,
@@ -17,7 +16,9 @@ export default function PublishedUrlModal({
   busy: boolean;
   setBusy: (busy: boolean) => void;
 }) {
-  const { draft, published, saveForSignIn } = useProjectStore((state) => state);
+  const draft = useProjectStore((state) => state.draft);
+  const publishDraft = useProjectStore((state) => state.publishDraft);
+  const signInClick = useSignIn();
   const [telegram, setTelegram] = useState(draft.tags.includes("telegram"));
   const [cover, setCover] = useState<HTMLImageElement>();
   const [start, setStart] = useState<Point>();
@@ -50,45 +51,20 @@ export default function PublishedUrlModal({
     setBusy(true);
     setError("");
     try {
-      const crop =
-        start && end && Math.abs(start.x - end.x) >= 1 && Math.abs(start.y - end.y) >= 1
-          ? {
-              x: Math.min(start.x, end.x),
-              y: Math.min(start.y, end.y),
-              width: Math.abs(start.x - end.x),
-              height: Math.abs(start.y - end.y),
-            }
-          : undefined;
-      const image = cover
-        ? getCroppedImg(cover, crop ?? { x: 0, y: 0, width: cover.width, height: cover.height })
-        : undefined;
-      const tags = draft.tags.filter((tag) => tag !== "telegram");
-      if (telegram) tags.push("telegram");
-      const response = await fetch("/api/project/upload", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          projectId: draft.projectId,
-          name: draft.name,
-          content: draft.fileContents,
-          image,
-          tags,
-        }),
-      });
-      if (!response.ok) {
+      const result = await publishDraft(userId, { telegram, cover, start, end });
+      if (!result.ok) {
         goal("publish_error");
-        setSignIn(response.status === 401);
-        const result = await response.json().catch(() => null);
-        setError(result?.error ?? "Publishing failed. Please retry.");
+        setSignIn(result.signIn);
+        setError(result.error);
         return;
       }
-      published(userId, tags);
+      setSignIn(false);
       goal("project_publish");
       setCover(undefined);
       toast.success("Project published");
     } catch {
       goal("publish_error");
-      setError("Could not publish. Check your connection and retry.");
+      setError("Publication unconfirmed. Check your connection and retry.");
     } finally {
       setBusy(false);
     }
@@ -199,9 +175,7 @@ export default function PublishedUrlModal({
       {signIn && (
         <a
           className="underline"
-          onClick={(event) => {
-            if (!saveForSignIn()) event.preventDefault();
-          }}
+          onClick={signInClick}
           href={"/signup?returnTo=" + encodeURIComponent("/draft/" + draft.projectId + "?share=1")}
         >
           Sign in again

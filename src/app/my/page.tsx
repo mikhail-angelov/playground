@@ -23,13 +23,14 @@ export default async function Page() {
             New project
           </Link>
         </div>
-        <LocalDrafts />
-        <h2 className="mt-6 border-t border-white/10 pt-6 text-lg font-semibold">Published projects</h2>
-        {user.id ? (
-          <ProjectList projects={getMyProjects(user.id)} label="My published projects" />
-        ) : (
-          <p className="py-4 text-[#b7b7cb]">Sign in to see your published projects.</p>
-        )}
+        <LocalDrafts>
+          <h2 className="mt-6 border-t border-white/10 pt-6 text-lg font-semibold">Published projects</h2>
+          {user.id ? (
+            <ProjectList projects={getMyProjects(user.id)} label="My published projects" />
+          ) : (
+            <p className="py-4 text-[#b7b7cb]">Sign in to see your published projects.</p>
+          )}
+        </LocalDrafts>
       </main>
       <Footer />
     </div>

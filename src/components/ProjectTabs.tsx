@@ -13,6 +13,9 @@ export default function ProjectTabs({ active }: { active: "top" | "my" }) {
         <Link href="/top" prefetch={false} aria-current={active === "top" ? "page" : undefined}>
           Gallery
         </Link>
+        <Link href="/practice" prefetch={false}>
+          Practice
+        </Link>
         <Link href="/my" prefetch={false} aria-current={active === "my" ? "page" : undefined}>
           My projects
         </Link>

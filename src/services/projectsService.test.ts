@@ -3,6 +3,7 @@ import * as projectsService from "./projectsService";
 import { users, projects } from "@/db/schema";
 import { generatePreviewHtml } from "./projectsService";
 import ejs from "ejs";
+import { uploadFileToS3 } from "./s3Service";
 
 // Mock the EJS module to use the actual implementation
 jest.mock("ejs", () => ({
@@ -60,7 +61,7 @@ describe("projectsService", () => {
     expect(result).toHaveLength(0);
   });
 
-  it("upload creates a new project and getProject returns it", async () => {
+  it("upload creates a new project and returns the selected revision", async () => {
     // Insert a new user
     db.insert(users).values({ id: 2, email: "user2@example.com" }).run();
     const projectId = "newproj123";
@@ -74,9 +75,10 @@ describe("projectsService", () => {
       tags: ["tag1"],
       dbInstance: db,
     });
-    expect(result.name).toBe("New Project");
+    expect(result.revision).toBeTruthy();
     expect(result.projectId).toBe(projectId);
-    const fetched = await projectsService.getProject(projectId, "user2@example.com", db);
+    const fetched = projectsService.getPublication(projectId, db)!;
+    expect(fetched.revision).toBe(result.revision);
     expect(fetched.name).toBe("New Project");
     expect(fetched.projectId).toBe(projectId);
     expect(fetched.email).toBe("user2@example.com");
@@ -100,22 +102,23 @@ describe("projectsService", () => {
     ).rejects.toThrow("File with the same key already exists for another user");
   });
 
-  it("updateProject updates project fields", async () => {
-    // Update the existing project
-    await projectsService.updateProject("abc123", 1, { name: "Updated Name" }, db);
-    const updated = await projectsService.getProject("abc123", "test@example.com", db);
-    expect(updated.name).toBe("Updated Name");
+  it("renames a project by publishing a complete revision", async () => {
+    const content = { "index.html": "Hello", "style.css": "", "script.js": "" };
+    const fetchProject = jest.spyOn(global, "fetch").mockResolvedValueOnce(Response.json({ content }));
+    try {
+      const result = await projectsService.renameProject("abc123", 1, "Updated Name", db);
+      const updated = projectsService.getPublication("abc123", db);
+      expect(updated).toMatchObject({ name: "Updated Name", revision: result.revision });
+    } finally {
+      fetchProject.mockRestore();
+    }
   });
 
-  it("updateProject does not throw for non-existent project", async () => {
-    // Should not throw, but also not update anything
-    await expect(
-      projectsService.updateProject("notfound", 1, { name: "Nope" }, db),
-    ).resolves.not.toThrow();
-    // Still not found
-    await expect(projectsService.getProject("notfound", "nobody@example.com", db)).rejects.toThrow(
-      "Project not found",
+  it("cannot rename a missing project", async () => {
+    await expect(projectsService.renameProject("notfound", 1, "Nope", db)).rejects.toBeInstanceOf(
+      projectsService.ProjectOwnershipError,
     );
+    expect(projectsService.getPublication("notfound", db)).toBeUndefined();
   });
 
   it("upload throws if required fields are missing", async () => {
@@ -135,19 +138,70 @@ describe("projectsService", () => {
     ).rejects.toThrow();
   });
 
-  it("updateProject with empty updates throws error", async () => {
-    await expect(projectsService.updateProject("abc123", 1, {}, db)).rejects.toThrow(
-      "No values to set",
-    );
+  it("confirms a lost response only for the winning snapshot, including cover and tags", async () => {
+    const input = {
+      dbInstance: db, userId: 1, email: "test@example.com", projectId: "lost-response",
+      name: "Published", content: { "index.html": "Hello" }, tags: ["telegram"], image: "cover",
+    };
+    const accepted = await projectsService.upload(input);
+    const calls = jest.mocked(uploadFileToS3).mock.calls.length;
+    await expect(projectsService.upload({ ...input, reconcileOnly: true })).resolves.toEqual(accepted);
+    await expect(projectsService.upload(input)).resolves.toEqual(accepted);
+    for (const changes of [{ name: "Other" }, { tags: [] }, { image: "new" }, { content: { "index.html": "Different" } }]) {
+      await expect(projectsService.upload({ ...input, ...changes })).rejects.toBeInstanceOf(projectsService.PublicationConflict);
+    }
+    expect(uploadFileToS3).toHaveBeenCalledTimes(calls);
   });
 
-  it("getProject throws for null/undefined projectId", async () => {
-    // @ts-expect-error Exercise a null ID.
-    await expect(projectsService.getProject(null, "test@example.com", db)).rejects.toThrow();
-    await expect(
-      // @ts-expect-error Exercise an absent ID.
-      projectsService.getProject(undefined, "test@example.com", db),
-    ).rejects.toThrow();
+  it("keeps the previous revision when staging a new file fails", async () => {
+    const input = {
+      projectId: "abc123",
+      name: "New name",
+      dbInstance: db,
+      tags: [],
+      userId: 1,
+      email: "test@example.com",
+      content: { "index.html": "New" },
+      image: "data:image/png;base64,AA==",
+    };
+    const put = jest.mocked(uploadFileToS3);
+    for (let failure = 1; failure <= 3; failure++) {
+      for (let i = 1; i < failure; i++) put.mockResolvedValueOnce("staged");
+      put.mockRejectedValueOnce(new Error("Upload failed"));
+      await expect(projectsService.upload(input)).rejects.toThrow("Upload failed");
+      expect(projectsService.getPublication("abc123", db)).toMatchObject({
+        name: "Test Project",
+        revision: null,
+      });
+    }
+  });
+
+  it("selects just one concurrent first publication and one update per revision", async () => {
+    const input = {
+      projectId: "same",
+      name: "Example",
+      dbInstance: db,
+      tags: [],
+      userId: 1,
+      email: "test@example.com",
+      content: { "index.html": "Example" },
+    };
+    for (const previousRevision of [null, "current"]) {
+      const base = previousRevision && projectsService.getPublication("same", db)!.revision;
+      const outcomes = await Promise.allSettled(
+        ["a", "b"].map((name) => projectsService.upload({ ...input, name, previousRevision: base })),
+      );
+      const winners = outcomes.filter((outcome) => outcome.status === "fulfilled");
+      expect(winners).toHaveLength(1);
+      expect(outcomes.find((outcome) => outcome.status === "rejected")?.reason).toBeInstanceOf(
+        projectsService.PublicationConflict,
+      );
+      expect(projectsService.getPublication("same", db)?.revision).toBe(winners[0].value.revision);
+    }
+  });
+
+  it("rejects a missing project ID", () => {
+    expect(() => projectsService.getPublication("", db)).toThrow("Missing project ID");
   });
 
   it("upload handles invalid base64 image string gracefully", async () => {
@@ -165,7 +219,7 @@ describe("projectsService", () => {
         dbInstance: db,
       }),
     ).resolves.toBeDefined();
-    const fetched = await projectsService.getProject(projectId, "imgfail@example.com", db);
+    const fetched = projectsService.getPublication(projectId, db)!;
     expect(fetched.name).toBe("Bad Image");
   });
 });

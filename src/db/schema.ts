@@ -1,30 +1,12 @@
 import { sqliteTable, text, integer } from "drizzle-orm/sqlite-core";
 import { InferInsertModel, InferSelectModel, sql } from "drizzle-orm";
 
-export interface ProfileDto {
-  provider: string;
-  key: string;
-  telegram: string;
-}
-
-export function getUserApi(user: User): ProfileDto {
-  if (!user.api) {
-    return { provider: "deepSeek", key: "", telegram: user.telegram || "" };
-  }
-  try {
-    return JSON.parse(user.api as string);
-  } catch (e) {
-    console.log("parse user api error:", e);
-    return { provider: "deepSeek", key: "", telegram: user.telegram || "" };
-  }
-}
-
 // User table for authentication
 export const users = sqliteTable("users", {
   id: integer("id").primaryKey({ autoIncrement: true }),
   email: text("email").notNull().unique(),
   api: text("api", { mode: "json" }),
-  telegram: text("telegram"),
+  telegram: text("telegram").unique(),
   verifiedTelegram: integer("verified_telegram", { mode: "boolean" }).default(false),
 });
 
@@ -36,9 +18,12 @@ export const projects = sqliteTable("projects", {
     .notNull()
     .references(() => users.id, { onDelete: "cascade" }),
   image: text("image"),
-  projectId: text("projectId").notNull(),
+  projectId: text("projectId").notNull().unique(),
+  revision: text("revision"),
+  publicationDigest: text("publication_digest"),
   email: text("email").notNull(),
-  tags: text("tags", { mode: "json" }).notNull()
+  tags: text("tags", { mode: "json" })
+    .notNull()
     .$type<string[]>()
     .default(sql`(json_array())`),
 });

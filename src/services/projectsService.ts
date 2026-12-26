@@ -1,12 +1,14 @@
+import { createHash } from "node:crypto";
 import { db as defaultDb, projects, type Project } from "@/db";
-import { and, desc, eq, sql } from "drizzle-orm";
+import { and, desc, eq, isNull, sql } from "drizzle-orm";
 import ejs from "ejs";
 import { v4 } from "uuid";
 import { uploadFileToS3 } from "./s3Service";
 import { previewTemplate } from "./preview.ejs";
 import zlib from "zlib";
 import { projectBody } from "@/lib/actions/preview";
-import type { ProjectDto } from "@/dto/project.dto";
+import { contentFiles, type Content } from "@/dto/project.dto";
+import { publicationKey } from "./publicationKey";
 
 export type TopProject = {
   id: number;
@@ -15,6 +17,7 @@ export type TopProject = {
   image: string | null;
 };
 
+export class PublicationConflict extends Error {}
 export class ProjectOwnershipError extends Error {}
 
 const card = {
@@ -57,24 +60,19 @@ export async function generatePreviewHtml({
   content: Record<string, string>;
   image?: string | null;
 }): Promise<string> {
-  try {
-    const baseUrl = process.env.APP_URL || "http://localhost:3000";
-    const projectUrl = `${baseUrl}/project/${projectId}`;
-    const description = `${name} app`;
-    const cssContent = content["style.css"] ?? "";
-    return ejs.render(previewTemplate, {
-      name,
-      description,
-      projectUrl,
-      image,
-      body: projectBody(content),
-      cssContent,
-      projectId,
-    });
-  } catch (error) {
-    console.error("generatePreviewHtml:", error);
-    throw error;
-  }
+  const baseUrl = process.env.APP_URL || "http://localhost:3000";
+  const projectUrl = `${baseUrl}/project/${projectId}`;
+  const description = `${name} app`;
+  const cssContent = content["style.css"] ?? "";
+  return ejs.render(previewTemplate, {
+    name,
+    description,
+    projectUrl,
+    image,
+    body: projectBody(content),
+    cssContent,
+    projectId,
+  });
 }
 
 export async function upload({
@@ -85,6 +83,8 @@ export async function upload({
   userId,
   email,
   tags,
+  previousRevision = null,
+  reconcileOnly = false,
   dbInstance = defaultDb,
 }: {
   name: string;
@@ -94,92 +94,89 @@ export async function upload({
   userId: number;
   email: string;
   tags: string[];
+  previousRevision?: string | null;
+  reconcileOnly?: boolean;
   dbInstance?: typeof defaultDb;
-}): Promise<ProjectDto> {
-  const existingProject = await dbInstance
-    .select()
-    .from(projects)
-    .where(eq(projects.projectId, projectId))
-    .get();
-  if (existingProject && existingProject.userId != userId) {
+}) {
+  if (!userId || !name.trim() || !projectId) throw new Error("Missing user, name or project ID");
+  const existing = getPublication(projectId, dbInstance);
+  if (existing && existing.userId !== userId) {
     throw new ProjectOwnershipError("File with the same key already exists for another user");
   }
-
-  if (!userId || !name.trim()) throw new Error("Missing user or name");
-  if (!projectId) {
-    projectId = v4();
+  const publicationDigest = createHash("sha256")
+    .update(JSON.stringify([previousRevision, name, contentFiles.map((file) => content[file]), tags, image ?? null]))
+    .digest("hex");
+  if (existing?.revision && existing.publicationDigest === publicationDigest) {
+    return { projectId, revision: existing.revision };
   }
+  if ((existing?.revision ?? null) !== previousRevision) throw new PublicationConflict();
+  if (reconcileOnly) throw new Error("Publication unconfirmed");
 
-  // Upload the file to S3
-  const projectData = JSON.stringify({ projectId, name, content });
-  const compressedProjectData = zlib.gzipSync(projectData);
-  let cover = existingProject?.image ?? null;
+  const revision = v4();
+  const key = publicationKey(projectId, revision);
+  let cover = existing?.image ?? null;
   if (image) {
     const data = Buffer.from(image.split(";base64,").pop() ?? "", "base64");
-    await uploadFileToS3(`${projectId}.png`, data, "image/png");
-    cover = `${process.env.APP_HOST}/${projectId}.png`;
+    await uploadFileToS3(key + ".png", data, "image/png");
+    cover = `${process.env.APP_HOST}/${key}.png`;
   }
   const html = await generatePreviewHtml({ name, projectId, content, image: cover });
-  await uploadFileToS3(`${projectId}.html`, zlib.gzipSync(html), "text/html", "gzip");
-  await uploadFileToS3(projectId, compressedProjectData, "application/json", "gzip");
+  const json = JSON.stringify({ projectId, revision, name, content });
+  await uploadFileToS3(key + ".html", zlib.gzipSync(html), "text/html", "gzip");
+  await uploadFileToS3(key, zlib.gzipSync(json), "application/json", "gzip");
 
-  if (existingProject) {
-    await dbInstance
-      .update(projects)
-      .set({ name, image: cover, tags })
-      .where(and(eq(projects.projectId, projectId), eq(projects.userId, userId)));
-  } else {
-    await dbInstance.insert(projects).values({
-      userId: userId,
-      email,
-      name,
-      projectId,
-      image: cover,
-      tags,
-    });
-  }
-
-  return await getProject(projectId, email, dbInstance);
+  // A single conditional write makes all staged objects visible together.
+  const snapshot = { name, image: cover, tags, revision, publicationDigest };
+  const result = existing
+    ? dbInstance
+        .update(projects)
+        .set(snapshot)
+        .where(
+          and(
+            eq(projects.id, existing.id),
+            eq(projects.userId, userId),
+            previousRevision === null ? isNull(projects.revision) : eq(projects.revision, previousRevision),
+          ),
+        )
+        .run()
+    : dbInstance
+        .insert(projects)
+        .values({ ...snapshot, projectId, userId, email })
+        .onConflictDoNothing({ target: projects.projectId })
+        .run();
+  if (!result.changes) throw new PublicationConflict();
+  return { projectId, revision };
 }
 
-export async function updateProject(
-  projectId: string,
-  userId: number,
-  updates: Partial<Pick<Project, "name">>,
-  dbInstance: typeof defaultDb = defaultDb,
-) {
-  return await dbInstance
-    .update(projects)
-    .set(updates)
-    .where(and(eq(projects.projectId, projectId), eq(projects.userId, userId)));
+export function getPublication(projectId: string, dbInstance = defaultDb) {
+  if (!projectId) throw new Error("Missing project ID");
+  return dbInstance.select().from(projects).where(eq(projects.projectId, projectId)).get();
 }
 
-export async function getProject(
-  projectId: string,
-  email: string,
-  dbInstance: typeof defaultDb = defaultDb,
-): Promise<ProjectDto> {
-  const project = await dbInstance.select().from(projects).where(eq(projects.projectId, projectId)).get();
-  if (!project) {
-    throw new Error("Project not found");
+export async function readPublishedContent({ projectId, revision }: Project): Promise<Content> {
+  const key = publicationKey(encodeURIComponent(projectId), revision);
+  const response = await fetch(`${process.env.APP_HOST}/${key}`, { cache: "no-store" });
+  if (!response.ok) throw new Error("Unable to load the published project.");
+  const data = await response.json();
+  if (revision && data.revision !== revision) throw new Error("Incorrect publication revision");
+  if (!data.content || !contentFiles.every((file) => typeof data.content[file] === "string")) {
+    throw new Error("Invalid project files.");
   }
-  return {
-    isMy: project.email === email,
-    hasAi: false,
-    email: project.email,
-    name: project.name,
-    projectId: project.projectId,
-    lastPublish: "",
-    error: "",
-    isLoading: false,
-    selectedFile: "index.html",
-    fileContents: {
-      "index.html": "",
-      "style.css": "",
-      "script.js": "",
-    },
-    preview: "",
-    tags: project.tags,
-    url: `${process.env.APP_HOST}/${projectId}.html`,
-  };
+  return data.content;
+}
+
+export async function renameProject(projectId: string, userId: number, name: string, dbInstance = defaultDb) {
+  const row = getPublication(projectId, dbInstance);
+  if (!row || row.userId !== userId) throw new ProjectOwnershipError();
+  const content = await readPublishedContent(row);
+  return upload({
+    projectId,
+    name,
+    content: { ...content },
+    userId,
+    email: row.email,
+    tags: row.tags,
+    previousRevision: row.revision,
+    dbInstance,
+  });
 }

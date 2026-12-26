@@ -6,10 +6,7 @@ build:
 	npm run build
 
 migrate:
-	@echo "Running migrations..."
-	scp root@$(HOST):/opt/playground/database.sqlite database-prod.sqlite
-	npm run migration:run
-	scp database-prod.sqlite root@$(HOST):/opt/playground/database.sqlite
+	ssh root@$(HOST) "cd /opt/playground && docker compose run --rm --no-deps -e DB_STORAGE=/app/database.db js2go node scripts/migrate.mjs"
 
 install:
 	@echo "Installing server..."
@@ -20,5 +17,5 @@ install:
 deploy:
 	@echo "Deploying server..."
 	ssh root@$(HOST) "docker pull ghcr.io/mikhail-angelov/playground:latest"
-	ssh root@$(HOST) "cd /opt/playground && docker compose down"
+	$(MAKE) migrate
 	ssh root@$(HOST) "cd /opt/playground && docker compose up -d"
