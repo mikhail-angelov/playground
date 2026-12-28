@@ -4,6 +4,9 @@ const nextConfig = {
   experimental: { inlineCss: true },
   // Send page metadata in the initial head for all clients.
   htmlLimitedBots: /.*/,
+  async redirects() {
+    return [{ source: "/&", destination: "/", permanent: true }];
+  },
   images: {
     domains: ["picsum.photos", "storage.yandexcloud.net", "localhost"],
   },
